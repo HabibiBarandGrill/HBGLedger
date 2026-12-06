@@ -1,0 +1,3505 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modern Financial &amp; Tips Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Ubuntu:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind) {
+      window.tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Ubuntu', 'system-ui', '-apple-system', 'sans-serif'],
+              mono: ['Ubuntu', 'system-ui', '-apple-system', 'sans-serif'],
+            },
+          },
+        },
+      };
+    }
+  </script>
+  <style>
+    *, *::before, *::after {
+      font-family: 'Ubuntu', system-ui, -apple-system, sans-serif !important;
+    }
+    body {
+      margin: 0;
+      font-family: 'Ubuntu', system-ui, -apple-system, sans-serif;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 16px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+    .card {
+      border-radius: 16px;
+      padding: 18px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      transition: border-color 0.2s ease;
+    }
+    .table-outer {
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      transition: border-color 0.2s ease;
+    }
+    .period-switcher,
+    .app-select {
+      transition: border-color 0.2s ease;
+    }
+    .card:hover,
+    .table-outer:hover,
+    .period-switcher:hover,
+    .app-select:hover,
+    .app-select:focus {
+      border-color: #f05e1b;
+    }
+    .app-select:hover,
+    .app-select:focus {
+      outline: none;
+    }
+    .section-shadow {
+      box-shadow:
+        0 14px 32px -10px rgba(15, 23, 42, 0.14),
+        0 4px 12px -4px rgba(15, 23, 42, 0.08);
+    }
+    html.dark .card,
+    html.dark .table-outer {
+      border-color: rgba(203, 213, 225, 0.16);
+    }
+    html.dark .card:hover,
+    html.dark .table-outer:hover,
+    html.dark .period-switcher:hover,
+    html.dark .app-select:hover,
+    html.dark .app-select:focus {
+      border-color: #f05e1b;
+    }
+    html.dark .section-shadow {
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 20px 44px -12px rgba(0, 0, 0, 0.92),
+        0 8px 20px -6px rgba(15, 23, 42, 0.85);
+    }
+    html.dark body { background: #020617; color: #f1f5f9; }
+    html.dark .card, html.dark header, html.dark table { background: #131c31; }
+    html:not(.dark) body { background: #f8fafc; color: #0f172a; }
+    html:not(.dark) .card, html:not(.dark) header, html:not(.dark) table { background: #ffffff; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
+    th { text-align: left; font-size: 12px; opacity: 0.75; }
+    tbody#roster-tbody td {
+      border-bottom: none;
+    }
+    tbody#roster-tbody tr.role-divider > td {
+      border-top: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    html.dark tbody#roster-tbody tr.role-divider > td {
+      border-top-color: rgba(203, 213, 225, 0.24);
+    }
+    button { cursor: pointer; }
+  </style>
+</head>
+<body class="antialiased bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
+  <div id="app"></div>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = 'ledger_tips_hub_state_v2';
+      var DEFAULT_EMPLOYEE_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTxfL8ZPZSiJd6EYptMRhcqQnOUrsmG5fc2iTWlSlObzsKn00FYumCTgPDmgpy6W6saqsL1kBZaiiCX/pub?gid=634699967&single=true&output=csv';
+      var LIMIT_CHOICES = [10, 25, 50, 100];
+
+      var ROSTER_ROLES = [
+        'CEO',
+        'COO',
+        'Senior Manager',
+        'Manager',
+        'Trial Manager',
+        'Senior Employee',
+        'Employee'
+      ];
+
+      var ROLE_GROUP_RANKS = {
+        'CEO': 0,
+        'COO': 1,
+        'Senior Manager': 2,
+        'Manager': 3,
+        'Trial Manager': 4,
+        'Senior Employee': 5,
+        'Employee': 6
+      };
+
+      var ROLE_ALIASES = {
+        'ceo/coo': 'CEO',
+        'ceo': 'CEO',
+        'coo': 'COO',
+        'senior manager': 'Senior Manager',
+        'manager': 'Manager',
+        'trial manager': 'Trial Manager',
+        'senior employee': 'Senior Employee',
+        'employee': 'Employee'
+      };
+
+      var MONTH_NAMES = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ];
+
+      var NAME_ALIASES = {
+        'rena fabel': 'Rena Fabel-Murphy',
+        'rain conan': 'Rain Collins',
+        'charlie synder': 'Charlie Smith',
+        'jacob smith': 'Jacob West',
+        'viola ripley': 'Viola Morella',
+        'rosa hunter': 'Rosa Chapman',
+      };
+
+      var NAV_TABS = [
+        { key: 'dashboard', action: 'tab-dashboard', label: 'DASHBOARD' },
+        { key: 'records', action: 'tab-records', label: 'BANK RECORDS' },
+        { key: 'tips', action: 'tab-tips', label: 'TIPS' },
+        { key: 'roster', action: 'tab-roster', label: 'ROSTER' },
+        { key: 'employees', action: 'tab-employees', label: 'EMPLOYEE INFO' },
+      ];
+
+      function normalizeTxType(rawType) {
+        var lowerType = String(rawType || '').trim().toLowerCase();
+        if (lowerType.charAt(0) === 'w' || lowerType.indexOf('debit') !== -1) {
+          return 'Withdraw';
+        }
+        return 'Deposit';
+      }
+
+      function cleanPersonName(rawName) {
+        if (!rawName) return null;
+        var cleaned = String(rawName)
+          .replace(/\s+at\s+(?:counter|register|pos|terminal|station|kiosk|window)\b.*$/i, '')
+          .replace(/^[\s\-–—•:]+|[\s\-–—•:]+$/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!cleaned) return null;
+        return NAME_ALIASES[cleaned.toLowerCase()] || cleaned;
+      }
+
+      function normalizePersonKey(name) {
+        var cleaned = cleanPersonName(name);
+        return cleaned ? cleaned.toLowerCase() : '';
+      }
+
+      function normalizeRosterRole(rawRole) {
+        var trimmed = String(rawRole || '').trim().toLowerCase();
+        if (!trimmed) return 'Employee';
+        if (ROLE_ALIASES[trimmed]) return ROLE_ALIASES[trimmed];
+        var match = ROSTER_ROLES.find(function (r) {
+          return r.toLowerCase() === trimmed;
+        });
+        return match || 'Employee';
+      }
+
+      function isValidRosterRole(rawRole) {
+        var trimmed = String(rawRole || '').trim().toLowerCase();
+        if (!trimmed) return false;
+        return Boolean(ROLE_ALIASES[trimmed]) || ROSTER_ROLES.some(function (r) {
+          return r.toLowerCase() === trimmed;
+        });
+      }
+
+      function getRoleGroupKey(role) {
+        var norm = normalizeRosterRole(role);
+        return norm === 'CEO' || norm === 'COO' ? 'CEO / COO' : norm;
+      }
+
+      function getRoleRank(role) {
+        var norm = normalizeRosterRole(role);
+        return Object.prototype.hasOwnProperty.call(ROLE_GROUP_RANKS, norm)
+          ? ROLE_GROUP_RANKS[norm]
+          : ROLE_GROUP_RANKS['Employee'];
+      }
+
+      function formatLocalIsoDate(dateObj) {
+        return (
+          dateObj.getFullYear() +
+          '-' +
+          String(dateObj.getMonth() + 1).padStart(2, '0') +
+          '-' +
+          String(dateObj.getDate()).padStart(2, '0')
+        );
+      }
+
+      function getTodayIsoDate() {
+        return formatLocalIsoDate(new Date());
+      }
+
+      function toIsoDateString(rawDate) {
+        if (!rawDate) return '';
+        var s = String(rawDate).trim();
+        if (!s) return '';
+
+        var isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+        if (isoMatch) {
+          var y = isoMatch[1];
+          var m = String(Math.min(12, Math.max(1, parseInt(isoMatch[2], 10)))).padStart(2, '0');
+          var d = String(Math.min(31, Math.max(1, parseInt(isoMatch[3], 10)))).padStart(2, '0');
+          return y + '-' + m + '-' + d;
+        }
+
+        var usMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
+        if (usMatch) {
+          var yrRaw = parseInt(usMatch[3], 10);
+          var yr = yrRaw < 100 ? (yrRaw >= 70 ? 1900 + yrRaw : 2000 + yrRaw) : yrRaw;
+          var mo = String(Math.min(12, Math.max(1, parseInt(usMatch[1], 10)))).padStart(2, '0');
+          var dy = String(Math.min(31, Math.max(1, parseInt(usMatch[2], 10)))).padStart(2, '0');
+          return yr + '-' + mo + '-' + dy;
+        }
+
+        var parsed = new Date(s);
+        if (!Number.isNaN(parsed.getTime())) {
+          return formatLocalIsoDate(parsed);
+        }
+
+        return '';
+      }
+
+      function computeDaysSinceDate(isoDateStr) {
+        var norm = toIsoDateString(isoDateStr);
+        if (!norm) return null;
+        var parts = norm.split('-');
+        var targetUtc = Date.UTC(
+          parseInt(parts[0], 10),
+          parseInt(parts[1], 10) - 1,
+          parseInt(parts[2], 10)
+        );
+        var now = new Date();
+        var todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        return Math.max(0, Math.floor((todayUtc - targetUtc) / 86400000));
+      }
+
+      function normalizeRegionTimeZone(val) {
+        var s = String(val || '').trim();
+        if (!s) return '';
+        var upper = s.toUpperCase();
+        if (upper === 'NA' || /north\s*america|\bus\b|\bu\.s\.|\bcanada\b|\best\b|\bedt\b|\bcst\b|\bcdt\b|\bmst\b|\bmdt\b|\bpst\b|\bpdt\b|america\//i.test(s)) {
+          return 'NA';
+        }
+        if (upper === 'EU' || /\beurope\b|\buk\b|\bu\.k\.|\bgmt\b|\bbst\b|\bcet\b|\bcest\b|\bwet\b|\beurope\//i.test(s)) {
+          return 'EU';
+        }
+        if (upper === 'AU' || /\baustralia\b|\baussie\b|\boceania\b|\baest\b|\baedt\b|\bacst\b|\bacdt\b|\bawst\b|\bnzst\b|\bnzdt\b|australia\/|pacific\/auckland/i.test(s)) {
+          return 'AU';
+        }
+        return '';
+      }
+
+      function extractEmployeeInfoForName(targetName) {
+        var todayIso = getTodayIsoDate();
+        var targetKey = String(targetName || '').trim().toLowerCase();
+        var headers = Array.isArray(state.employeeFormHeaders) ? state.employeeFormHeaders : [];
+        var dataRows = (Array.isArray(state.employeeFormRows) ? state.employeeFormRows : []).slice(1);
+
+        var matchedRow = null;
+        for (var i = 0; i < dataRows.length; i++) {
+          var row = dataRows[i];
+          var cells = row && Array.isArray(row.cells) ? row.cells : [];
+          var col3Val = String(cells[2] || '').trim().toLowerCase();
+          if (col3Val && col3Val === targetKey) {
+            matchedRow = cells;
+            break;
+          }
+        }
+
+        var result = {
+          phoneNumber: '',
+          bankNumber: '',
+          citizenId: '',
+          hireDate: todayIso,
+          timeZone: '',
+        };
+
+        if (!matchedRow) return result;
+
+        var usedIndices = { 0: true, 2: true, 6: true };
+
+        function findHeaderIndex(keywords) {
+          for (var hIdx = 0; hIdx < headers.length; hIdx++) {
+            if (usedIndices[hIdx]) continue;
+            var hLower = String(headers[hIdx] || '').toLowerCase();
+            for (var k = 0; k < keywords.length; k++) {
+              if (hLower.indexOf(keywords[k]) !== -1) {
+                return hIdx;
+              }
+            }
+          }
+          return -1;
+        }
+
+        var tzIdx = findHeaderIndex(['time zone', 'timezone', 'time_zone', 'tz', 'region']);
+        if (tzIdx !== -1 && matchedRow[tzIdx]) {
+          var tzNorm = normalizeRegionTimeZone(matchedRow[tzIdx]) || String(matchedRow[tzIdx]).trim();
+          if (!toIsoDateString(tzNorm)) {
+            result.timeZone = tzNorm;
+          }
+          usedIndices[tzIdx] = true;
+        }
+
+        var phoneIdx = findHeaderIndex(['phone', 'mobile', 'tel', 'contact']);
+        if (phoneIdx !== -1 && matchedRow[phoneIdx]) {
+          result.phoneNumber = matchedRow[phoneIdx];
+          usedIndices[phoneIdx] = true;
+        }
+
+        var bankIdx = findHeaderIndex(['bank', 'account', 'iban', 'routing']);
+        if (bankIdx !== -1 && matchedRow[bankIdx]) {
+          result.bankNumber = matchedRow[bankIdx];
+          usedIndices[bankIdx] = true;
+        }
+
+        var citizenIdx = findHeaderIndex(['citizen', 'cid', 'ssn', 'national id', 'passport', 'id number', 'id']);
+        if (citizenIdx !== -1 && matchedRow[citizenIdx]) {
+          result.citizenId = matchedRow[citizenIdx];
+          usedIndices[citizenIdx] = true;
+        }
+
+        var hireIdx = findHeaderIndex(['hire', 'start date', 'joined', 'date']);
+        if (hireIdx !== -1) {
+          usedIndices[hireIdx] = true;
+        }
+
+        for (var c = 1; c < matchedRow.length; c++) {
+          if (usedIndices[c]) continue;
+          var val = String(matchedRow[c] || '').trim();
+          if (!val) continue;
+
+          var regionVal = normalizeRegionTimeZone(val);
+          if (!result.timeZone && regionVal) {
+            result.timeZone = regionVal;
+            usedIndices[c] = true;
+          } else if (!result.phoneNumber && /^[\d\s()+.-]{7,20}$/.test(val)) {
+            result.phoneNumber = val;
+            usedIndices[c] = true;
+          } else if (!result.bankNumber) {
+            result.bankNumber = val;
+            usedIndices[c] = true;
+          } else if (!result.citizenId) {
+            result.citizenId = val;
+            usedIndices[c] = true;
+          }
+        }
+
+        result.hireDate = toIsoDateString(matchedRow[6]) || todayIso;
+        return result;
+      }
+
+      function parseCsvLine(line) {
+        var result = [];
+        var current = '';
+        var inQuotes = false;
+
+        for (var i = 0; i < line.length; i++) {
+          var ch = line.charAt(i);
+          if (ch === '"') {
+            inQuotes = !inQuotes;
+          } else if (ch === ',' && !inQuotes) {
+            result.push(current.trim());
+            current = '';
+          } else {
+            current += ch;
+          }
+        }
+        result.push(current.trim());
+        return result;
+      }
+
+      function splitCsvRows(csvString) {
+        var rows = [];
+        var current = '';
+        var inQuotes = false;
+        var text = String(csvString || '');
+
+        for (var i = 0; i < text.length; i++) {
+          var ch = text.charAt(i);
+          if (ch === '"') {
+            inQuotes = !inQuotes;
+            current += ch;
+          } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+            if (ch === '\r' && text.charAt(i + 1) === '\n') {
+              i += 1;
+            }
+            if (current.trim()) rows.push(current.trim());
+            current = '';
+          } else {
+            current += ch;
+          }
+        }
+        if (current.trim()) rows.push(current.trim());
+        return rows;
+      }
+
+      function parseNum(raw) {
+        if (raw == null || String(raw).trim() === '') return null;
+        var n = parseFloat(String(raw).replace(/[$,]/g, ''));
+        return Number.isFinite(n) ? n : null;
+      }
+
+      function extractYearMonth(timestampStr) {
+        var s = String(timestampStr || '').trim();
+        var isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+        if (isoMatch) {
+          return {
+            year: parseInt(isoMatch[1], 10),
+            month: Math.min(12, Math.max(1, parseInt(isoMatch[2], 10))),
+            day: Math.min(31, Math.max(1, parseInt(isoMatch[3], 10))),
+          };
+        }
+        var usMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+        if (usMatch) {
+          return {
+            year: parseInt(usMatch[3], 10),
+            month: Math.min(12, Math.max(1, parseInt(usMatch[1], 10))),
+            day: Math.min(31, Math.max(1, parseInt(usMatch[2], 10))),
+          };
+        }
+        var parsedDate = new Date(s);
+        if (!Number.isNaN(parsedDate.getTime())) {
+          return {
+            year: parsedDate.getFullYear(),
+            month: parsedDate.getMonth() + 1,
+            day: parsedDate.getDate(),
+          };
+        }
+        return { year: 2026, month: 12, day: 1 };
+      }
+
+      function parseRecordsFromCsvText(csvString, existingIds, existingSigs) {
+        var lines = splitCsvRows(csvString);
+        var added = [];
+        var skipped = 0;
+        var errors = [];
+
+        lines.forEach(function (line, idx) {
+          var cols = parseCsvLine(line);
+          if (
+            idx === 0 &&
+            cols[0] &&
+            cols[0].trim().toLowerCase() === 'transaction id'
+          ) {
+            return;
+          }
+
+          if (cols.length < 5) {
+            errors.push('Line ' + (idx + 1) + ': Expected at least 5 columns.');
+            return;
+          }
+
+          var id = cols[0];
+          var timestamp = cols[1];
+          var normalizedType = normalizeTxType(cols[2]);
+          var amount = parseNum(cols[3]);
+          var rawNewBalance = cols.length >= 6 ? cols[cols.length - 1] : '';
+          var descCols = cols.length >= 6 ? cols.slice(4, cols.length - 1) : cols.slice(4);
+          var description = descCols.join(',').trim();
+          var csvNewBalance = parseNum(rawNewBalance);
+
+          if (!id || amount === null) {
+            errors.push('Line ' + (idx + 1) + ': Invalid Transaction ID or Amount.');
+            return;
+          }
+
+          var idKey = id.trim().toLowerCase();
+          var sig =
+            idKey +
+            '|' +
+            String(timestamp).toLowerCase() +
+            '|' +
+            normalizedType.toLowerCase() +
+            '|' +
+            amount.toFixed(2);
+
+          if (existingIds[idKey] || existingSigs[sig]) {
+            skipped += 1;
+            return;
+          }
+
+          existingIds[idKey] = true;
+          existingSigs[sig] = true;
+
+          added.push({
+            id: id,
+            timestamp: timestamp || new Date().toISOString().replace('T', ' ').slice(0, 19),
+            type: normalizedType,
+            amount: Number(amount.toFixed(2)),
+            description: description,
+            csvNewBalance: csvNewBalance,
+          });
+        });
+
+        return { added: added, skipped: skipped, errors: errors };
+      }
+
+      function normalizeEmployeeFormCsv(csvString) {
+        var lines = splitCsvRows(csvString);
+        if (!lines.length) {
+          return { headers: [], rows: [], error: 'No CSV rows found.' };
+        }
+
+        var rawHeaders = parseCsvLine(lines[0]);
+        var headers = rawHeaders.map(function (h, idx) {
+          var cleaned = String(h || '').trim();
+          return cleaned || 'Column ' + (idx + 1);
+        });
+
+        var startIdx = 1;
+        if (headers.length === 1 && headers[0].toLowerCase().indexOf('column') === 0) {
+          startIdx = 0;
+        }
+
+        var rows = [];
+        for (var i = startIdx; i < lines.length; i++) {
+          var cols = parseCsvLine(lines[i]);
+          var hasValue = cols.some(function (c) { return String(c || '').trim() !== ''; });
+          if (!hasValue) continue;
+
+          var cells = headers.map(function (_h, cIdx) {
+            return cols[cIdx] != null ? String(cols[cIdx]).trim() : '';
+          });
+
+          rows.push({
+            rowNumber: rows.length + 1,
+            cells: cells,
+            searchText: cells.join(' ').toLowerCase(),
+          });
+        }
+
+        return { headers: headers, rows: rows, error: null };
+      }
+
+      function normalizeRosterList(rawRoster) {
+        if (!Array.isArray(rawRoster)) return [];
+        var seenKeys = {};
+        var normalized = [];
+
+        rawRoster.forEach(function (item, idx) {
+          if (!item || typeof item !== 'object') return;
+          var cleanedName = String(item.name || '').trim();
+          if (!cleanedName) return;
+          var key = cleanedName.toLowerCase();
+          if (!key || seenKeys[key]) return;
+          seenKeys[key] = true;
+
+          var hireIso = toIsoDateString(item.hireDate || '');
+          var promoIso = toIsoDateString(item.promotionDate || '') || hireIso;
+          var rawTz = String(item.timeZone || '').trim();
+          var normTz = normalizeRegionTimeZone(rawTz) || (toIsoDateString(rawTz) ? '' : rawTz);
+
+          normalized.push({
+            id: item.id || ('roster_' + key + '_' + idx),
+            position: normalizeRosterRole(item.position || item.role),
+            name: cleanedName,
+            phoneNumber: String(item.phoneNumber || '').trim(),
+            bankNumber: String(item.bankNumber || '').trim(),
+            citizenId: String(item.citizenId || '').trim(),
+            hireDate: hireIso,
+            promotionDate: promoIso,
+            timeZone: normTz,
+          });
+        });
+
+        return normalized;
+      }
+
+      function normalizeOverridesMap(rawMap) {
+        var merged = {};
+        if (!rawMap || typeof rawMap !== 'object') return merged;
+        Object.keys(rawMap).forEach(function (k) {
+          var key = normalizePersonKey(k);
+          var val = Number(rawMap[k]);
+          if (key && Number.isFinite(val) && val >= 0) {
+            merged[key] = Number(((merged[key] || 0) + val).toFixed(2));
+          }
+        });
+        return merged;
+      }
+
+      function normalizeSettlementsMap(rawMap) {
+        var merged = {};
+        if (!rawMap || typeof rawMap !== 'object') return merged;
+        Object.keys(rawMap).forEach(function (k) {
+          var key = normalizePersonKey(k);
+          var entry = rawMap[k];
+          if (!key || !entry || typeof entry !== 'object') return;
+          var baseline = Number(entry.settledBaseline) || 0;
+          if (!merged[key]) {
+            merged[key] = {
+              settledBaseline: baseline,
+              lastProcessedAt: entry.lastProcessedAt || null,
+            };
+          } else {
+            merged[key].settledBaseline = Number((merged[key].settledBaseline + baseline).toFixed(2));
+            if (entry.lastProcessedAt) {
+              merged[key].lastProcessedAt = entry.lastProcessedAt;
+            }
+          }
+        });
+        return merged;
+      }
+
+      function normalizeStoredRecords(rawRecords) {
+        if (!Array.isArray(rawRecords)) return [];
+        return rawRecords.map(function (r) {
+          return Object.assign({}, r, {
+            type: normalizeTxType(r && r.type),
+          });
+        });
+      }
+
+      function safeGetStorage() {
+        try {
+          return window.localStorage;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function sanitizeRecordLimit(rawVal) {
+        var n = parseInt(rawVal, 10);
+        if (!Number.isFinite(n)) return 10;
+        return Math.min(100, Math.max(10, n));
+      }
+
+      function sanitizePageNumber(rawPage, totalPages) {
+        var p = parseInt(rawPage, 10);
+        var maxPages = Math.max(1, parseInt(totalPages, 10) || 1);
+        if (!Number.isFinite(p) || p < 1) return 1;
+        return Math.min(maxPages, p);
+      }
+
+      function loadPersistedState() {
+        var defaultYear = new Date().getFullYear();
+        var defaultMonth = new Date().getMonth() + 1;
+        var defaults = {
+          darkMode: true,
+          monthlyYear: defaultYear,
+          monthlyMonth: defaultMonth,
+          monthlyAllMonths: false,
+          monthlyAllYears: false,
+          topSellersMode: 'all',
+          topSellersYear: defaultYear,
+          topSellersMonth: defaultMonth,
+          empSummaryMode: 'all',
+          empSummaryYear: defaultYear,
+          empSummaryMonth: defaultMonth,
+          empSummaryLimit: 10,
+          empSummaryPage: 1,
+          recordsFilterMode: 'all',
+          recordsFilterYear: defaultYear,
+          recordsFilterMonth: defaultMonth,
+          recordsTypeFilter: 'all',
+          recordsLimit: 10,
+          recordsPage: 1,
+          records: [],
+          roster: [],
+          owedOverrides: {},
+          tipSettlements: {},
+          employeeFormUrl: DEFAULT_EMPLOYEE_CSV_URL,
+          employeeFormAutoSync: true,
+          employeeFormHeaders: [],
+          employeeFormRows: [],
+          employeeFormLastSync: null,
+          employeeInfoLimit: 10,
+          employeeInfoPage: 1,
+        };
+
+        var storage = safeGetStorage();
+        if (!storage) return defaults;
+
+        try {
+          var raw = storage.getItem(STORAGE_KEY);
+          if (!raw) return defaults;
+          var parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return defaults;
+
+          var fallbackYr = Number.isFinite(Number(parsed.selectedYear))
+            ? Number(parsed.selectedYear)
+            : defaultYear;
+          var fallbackMo = Number.isFinite(Number(parsed.selectedMonth))
+            ? Number(parsed.selectedMonth)
+            : defaultMonth;
+
+          var validModes = ['all', 'monthly', 'yearly'];
+          var validTypes = ['all', 'Deposit', 'Withdraw'];
+
+          return {
+            darkMode: typeof parsed.darkMode === 'boolean' ? parsed.darkMode : defaults.darkMode,
+            monthlyYear: Number.isFinite(Number(parsed.monthlyYear)) ? Number(parsed.monthlyYear) : fallbackYr,
+            monthlyMonth: Number.isFinite(Number(parsed.monthlyMonth)) ? Number(parsed.monthlyMonth) : fallbackMo,
+            monthlyAllMonths: typeof parsed.monthlyAllMonths === 'boolean' ? parsed.monthlyAllMonths : defaults.monthlyAllMonths,
+            monthlyAllYears: typeof parsed.monthlyAllYears === 'boolean' ? parsed.monthlyAllYears : defaults.monthlyAllYears,
+            topSellersMode: validModes.indexOf(parsed.topSellersMode) !== -1 ? parsed.topSellersMode : 'all',
+            topSellersYear: Number.isFinite(Number(parsed.topSellersYear)) ? Number(parsed.topSellersYear) : fallbackYr,
+            topSellersMonth: Number.isFinite(Number(parsed.topSellersMonth)) ? Number(parsed.topSellersMonth) : fallbackMo,
+            empSummaryMode: validModes.indexOf(parsed.empSummaryMode) !== -1 ? parsed.empSummaryMode : 'all',
+            empSummaryYear: Number.isFinite(Number(parsed.empSummaryYear)) ? Number(parsed.empSummaryYear) : fallbackYr,
+            empSummaryMonth: Number.isFinite(Number(parsed.empSummaryMonth)) ? Number(parsed.empSummaryMonth) : fallbackMo,
+            empSummaryLimit: sanitizeRecordLimit(parsed.empSummaryLimit),
+            empSummaryPage: sanitizePageNumber(parsed.empSummaryPage, Number.MAX_SAFE_INTEGER),
+            recordsFilterMode: validModes.indexOf(parsed.recordsFilterMode) !== -1 ? parsed.recordsFilterMode : 'all',
+            recordsFilterYear: Number.isFinite(Number(parsed.recordsFilterYear)) ? Number(parsed.recordsFilterYear) : fallbackYr,
+            recordsFilterMonth: Number.isFinite(Number(parsed.recordsFilterMonth)) ? Number(parsed.recordsFilterMonth) : fallbackMo,
+            recordsTypeFilter: validTypes.indexOf(parsed.recordsTypeFilter) !== -1 ? parsed.recordsTypeFilter : 'all',
+            recordsLimit: sanitizeRecordLimit(parsed.recordsLimit),
+            recordsPage: sanitizePageNumber(parsed.recordsPage, Number.MAX_SAFE_INTEGER),
+            records: Array.isArray(parsed.records) ? normalizeStoredRecords(parsed.records) : [],
+            roster: normalizeRosterList(parsed.roster),
+            owedOverrides: normalizeOverridesMap(parsed.owedOverrides),
+            tipSettlements: normalizeSettlementsMap(parsed.tipSettlements),
+            employeeFormUrl: typeof parsed.employeeFormUrl === 'string' && parsed.employeeFormUrl.trim()
+              ? parsed.employeeFormUrl.trim()
+              : DEFAULT_EMPLOYEE_CSV_URL,
+            employeeFormAutoSync: typeof parsed.employeeFormAutoSync === 'boolean' ? parsed.employeeFormAutoSync : true,
+            employeeFormHeaders: Array.isArray(parsed.employeeFormHeaders) ? parsed.employeeFormHeaders : [],
+            employeeFormRows: Array.isArray(parsed.employeeFormRows) ? parsed.employeeFormRows : [],
+            employeeFormLastSync: typeof parsed.employeeFormLastSync === 'string' ? parsed.employeeFormLastSync : null,
+            employeeInfoLimit: sanitizeRecordLimit(parsed.employeeInfoLimit),
+            employeeInfoPage: sanitizePageNumber(parsed.employeeInfoPage, Number.MAX_SAFE_INTEGER),
+          };
+        } catch (_) {
+          return defaults;
+        }
+      }
+
+      var loaded = loadPersistedState();
+
+      var state = {
+        darkMode: loaded.darkMode,
+        activeTab: 'dashboard',
+        monthlyYear: loaded.monthlyYear,
+        monthlyMonth: loaded.monthlyMonth,
+        monthlyAllMonths: loaded.monthlyAllMonths,
+        monthlyAllYears: loaded.monthlyAllYears,
+        topSellersMode: loaded.topSellersMode,
+        topSellersYear: loaded.topSellersYear,
+        topSellersMonth: loaded.topSellersMonth,
+        empSummaryMode: loaded.empSummaryMode,
+        empSummaryYear: loaded.empSummaryYear,
+        empSummaryMonth: loaded.empSummaryMonth,
+        empSummaryLimit: loaded.empSummaryLimit,
+        empSummaryPage: loaded.empSummaryPage,
+        employeeSearch: '',
+        recordsFilterMode: loaded.recordsFilterMode,
+        recordsFilterYear: loaded.recordsFilterYear,
+        recordsFilterMonth: loaded.recordsFilterMonth,
+        recordsTypeFilter: loaded.recordsTypeFilter,
+        recordsLimit: loaded.recordsLimit,
+        recordsPage: loaded.recordsPage,
+        recordsSearch: '',
+        records: loaded.records,
+        roster: loaded.roster,
+        rosterNameInput: '',
+        rosterRoleInput: '',
+        rosterFeedback: null,
+        showEditRosterPositionPicker: false,
+        editRosterPositionMemberId: '',
+        editRosterPositionValue: ROSTER_ROLES[ROSTER_ROLES.length - 1],
+        showRemoveRosterPicker: false,
+        removeRosterSelectedId: '',
+        pendingDeleteRosterId: null,
+        csvText: '',
+        importReport: null,
+        editingId: null,
+        editAmountValue: '',
+        pendingDeleteId: null,
+        confirmClearRecords: false,
+        owedOverrides: loaded.owedOverrides,
+        tipSettlements: loaded.tipSettlements,
+        editingOwedPerson: null,
+        editOwedValue: '',
+        employeeFormUrl: loaded.employeeFormUrl,
+        employeeFormAutoSync: loaded.employeeFormAutoSync,
+        employeeFormHeaders: loaded.employeeFormHeaders,
+        employeeFormRows: loaded.employeeFormRows,
+        employeeFormLastSync: loaded.employeeFormLastSync,
+        employeeInfoSearch: '',
+        employeeInfoLimit: loaded.employeeInfoLimit,
+        employeeInfoPage: loaded.employeeInfoPage,
+        employeeInfoCsvPaste: '',
+        employeeInfoStatus: null,
+        employeeInfoSyncing: false,
+      };
+
+      var autoSyncTimer = null;
+      var rosterFeedbackTimer = null;
+
+      function resetModalState() {
+        state.showEditRosterPositionPicker = false;
+        state.editRosterPositionMemberId = '';
+        state.editRosterPositionValue = ROSTER_ROLES[ROSTER_ROLES.length - 1];
+        state.showRemoveRosterPicker = false;
+        state.removeRosterSelectedId = '';
+        state.pendingDeleteId = null;
+        state.pendingDeleteRosterId = null;
+        state.confirmClearRecords = false;
+      }
+
+      function setRosterFeedbackWithTimeout(type, message, autoHideMs) {
+        if (rosterFeedbackTimer) {
+          clearTimeout(rosterFeedbackTimer);
+          rosterFeedbackTimer = null;
+        }
+        state.rosterFeedback = { type: type, message: message };
+        if (autoHideMs && autoHideMs > 0) {
+          rosterFeedbackTimer = setTimeout(function () {
+            state.rosterFeedback = null;
+            rosterFeedbackTimer = null;
+            var el = document.getElementById('roster-feedback-banner');
+            if (el) el.remove();
+          }, autoHideMs);
+        }
+      }
+
+      function persistState() {
+        var storage = safeGetStorage();
+        if (!storage) return;
+        try {
+          storage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              darkMode: state.darkMode,
+              monthlyYear: state.monthlyYear,
+              monthlyMonth: state.monthlyMonth,
+              monthlyAllMonths: state.monthlyAllMonths,
+              monthlyAllYears: state.monthlyAllYears,
+              topSellersMode: state.topSellersMode,
+              topSellersYear: state.topSellersYear,
+              topSellersMonth: state.topSellersMonth,
+              empSummaryMode: state.empSummaryMode,
+              empSummaryYear: state.empSummaryYear,
+              empSummaryMonth: state.empSummaryMonth,
+              empSummaryLimit: state.empSummaryLimit,
+              empSummaryPage: state.empSummaryPage,
+              recordsFilterMode: state.recordsFilterMode,
+              recordsFilterYear: state.recordsFilterYear,
+              recordsFilterMonth: state.recordsFilterMonth,
+              recordsTypeFilter: state.recordsTypeFilter,
+              recordsLimit: state.recordsLimit,
+              recordsPage: state.recordsPage,
+              records: state.records,
+              roster: state.roster,
+              owedOverrides: state.owedOverrides,
+              tipSettlements: state.tipSettlements,
+              employeeFormUrl: state.employeeFormUrl,
+              employeeFormAutoSync: state.employeeFormAutoSync,
+              employeeFormHeaders: state.employeeFormHeaders,
+              employeeFormRows: state.employeeFormRows,
+              employeeFormLastSync: state.employeeFormLastSync,
+              employeeInfoLimit: state.employeeInfoLimit,
+              employeeInfoPage: state.employeeInfoPage,
+            })
+          );
+        } catch (_) {}
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatCurrency(val) {
+        var num = Number(val);
+        var safe = Number.isFinite(num) ? num : 0;
+        return new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: 'USD',
+        }).format(safe);
+      }
+
+      function formatUnpaidTotalTips(val) {
+        var num = Number(val);
+        var safe = Number.isFinite(num) ? num : 0;
+        return Math.abs(safe) === 0 ? '$0' : formatCurrency(safe);
+      }
+
+      function parseDescriptionMetadata(description) {
+        var safeDesc = typeof description === 'string' ? description : '';
+
+        var saleByMatch = safeDesc.match(
+          /sale\s+by\s*:?\s*([A-Za-z0-9 .'-]+?)(?=\s*\(tip\s*:|\s*-\s*delivery\s+by|\s*\(|\s*$)/i
+        );
+        var deliveryByMatch = safeDesc.match(
+          /delivery\s+by\s*:?\s*([A-Za-z0-9 .'-]+?)(?=\s*\(tip\s*:|\s*-\s*sale\s+by|\s*\(|\s*$)/i
+        );
+        var tipMatch = safeDesc.match(
+          /\(\s*tip\s*:\s*\$?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*\)/i
+        );
+
+        var hasDoclMonthlyFee = /docl\s+monthly\s+fees?/i.test(safeDesc);
+        var hasDoCL = hasDoclMonthlyFee || /\bdocl\b/i.test(safeDesc);
+
+        return {
+          saleBy: saleByMatch ? cleanPersonName(saleByMatch[1]) : null,
+          deliveryBy: deliveryByMatch ? cleanPersonName(deliveryByMatch[1]) : null,
+          tipAmount: tipMatch ? (parseFloat(tipMatch[1].replace(/,/g, '')) || 0) : 0,
+          hasDoCL: hasDoCL,
+        };
+      }
+
+      function getRosterNameSet(excludeMemberId) {
+        var set = {};
+        (Array.isArray(state.roster) ? state.roster : []).forEach(function (member) {
+          if (excludeMemberId && member.id === excludeMemberId) return;
+          var key = String(member && member.name ? member.name : '').trim().toLowerCase();
+          if (key) set[key] = true;
+        });
+        return set;
+      }
+
+      function getAvailableEmployeeNamesForRoster(extraSelectedName, excludeMemberId) {
+        var rosterSet = getRosterNameSet(excludeMemberId);
+        var names = [];
+        var seen = {};
+
+        function pushName(raw) {
+          var cleaned = String(raw || '').trim();
+          if (!cleaned) return;
+          var key = cleaned.toLowerCase();
+          if (rosterSet[key] || seen[key]) return;
+          seen[key] = true;
+          names.push(cleaned);
+        }
+
+        (state.employeeFormRows || []).slice(1).forEach(function (row) {
+          if (row && Array.isArray(row.cells) && row.cells.length > 2) {
+            pushName(row.cells[2]);
+          }
+        });
+
+        pushName(extraSelectedName);
+        return names;
+      }
+
+      function getSortedRosterList() {
+        return (Array.isArray(state.roster) ? state.roster : [])
+          .slice()
+          .sort(function (a, b) {
+            var rankDiff = getRoleRank(a.position) - getRoleRank(b.position);
+            if (rankDiff !== 0) return rankDiff;
+
+            var hireA = toIsoDateString(a && a.hireDate);
+            var hireB = toIsoDateString(b && b.hireDate);
+            if (hireA && hireB) {
+              if (hireA !== hireB) return hireA < hireB ? -1 : 1;
+            } else if (hireA) {
+              return -1;
+            } else if (hireB) {
+              return 1;
+            }
+
+            return String(a.name || '').localeCompare(String(b.name || ''));
+          });
+      }
+
+      function ensureEmployeeInMap(map, name) {
+        var key = normalizePersonKey(name);
+        if (!key) return null;
+        if (!map[key]) {
+          map[key] = {
+            key: key,
+            name: cleanPersonName(name),
+            totalSaleAmount: 0,
+            totalTips: 0,
+            totalSaleCount: 0,
+            deliveriesMade: 0,
+          };
+        }
+        return map[key];
+      }
+
+      function accumulateEmployeeRecordStats(map, record) {
+        if (record.meta.saleBy) {
+          var seller = ensureEmployeeInMap(map, record.meta.saleBy);
+          if (seller) {
+            seller.totalSaleAmount += record.amount;
+            seller.totalTips += record.meta.tipAmount;
+            seller.totalSaleCount += 1;
+          }
+        }
+        if (record.meta.deliveryBy) {
+          var deliverer = ensureEmployeeInMap(map, record.meta.deliveryBy);
+          if (deliverer) {
+            deliverer.deliveriesMade += 1;
+          }
+        }
+      }
+
+      function computeData() {
+        var runningBalance = 0;
+        var currentYear = new Date().getFullYear();
+        var yearsSet = {};
+        yearsSet[currentYear] = true;
+        yearsSet[2026] = true;
+        yearsSet[2025] = true;
+        yearsSet[2024] = true;
+        yearsSet[2023] = true;
+
+        var recordsWithBalance = state.records.map(function (rec) {
+          var amt = Number(rec.amount) || 0;
+          var normalizedType = normalizeTxType(rec.type);
+          runningBalance += normalizedType === 'Deposit' ? amt : -amt;
+          var meta = parseDescriptionMetadata(rec.description);
+          var ym = extractYearMonth(rec.timestamp);
+          yearsSet[ym.year] = true;
+
+          var newBalance =
+            typeof rec.csvNewBalance === 'number' && Number.isFinite(rec.csvNewBalance)
+              ? rec.csvNewBalance
+              : runningBalance;
+
+          return {
+            id: rec.id,
+            timestamp: rec.timestamp,
+            type: normalizedType,
+            amount: amt,
+            description: rec.description,
+            csvNewBalance: rec.csvNewBalance,
+            newBalance: newBalance,
+            meta: meta,
+            year: ym.year,
+            month: ym.month,
+            day: ym.day,
+          };
+        });
+
+        var availableYears = Object.keys(yearsSet)
+          .map(function (y) { return parseInt(y, 10); })
+          .sort(function (a, b) { return b - a; });
+
+        var fallbackYear = availableYears[0] || currentYear;
+        var activeMonthlyYear = availableYears.indexOf(state.monthlyYear) !== -1 ? state.monthlyYear : fallbackYear;
+        var activeMonthlyMonth = state.monthlyMonth >= 1 && state.monthlyMonth <= 12 ? state.monthlyMonth : 12;
+        var activeTopSellersYear = availableYears.indexOf(state.topSellersYear) !== -1 ? state.topSellersYear : fallbackYear;
+        var activeTopSellersMonth = state.topSellersMonth >= 1 && state.topSellersMonth <= 12 ? state.topSellersMonth : 12;
+        var activeEmpSummaryYear = availableYears.indexOf(state.empSummaryYear) !== -1 ? state.empSummaryYear : fallbackYear;
+        var activeEmpSummaryMonth = state.empSummaryMonth >= 1 && state.empSummaryMonth <= 12 ? state.empSummaryMonth : 12;
+        var activeRecordsFilterYear = availableYears.indexOf(state.recordsFilterYear) !== -1 ? state.recordsFilterYear : fallbackYear;
+        var activeRecordsFilterMonth = state.recordsFilterMonth >= 1 && state.recordsFilterMonth <= 12 ? state.recordsFilterMonth : 12;
+
+        var monthlyDeposit = 0;
+        var monthlyWithdraw = 0;
+        var monthlyTips = 0;
+        var monthlyDoclFees = 0;
+
+        var topSellersMap = {};
+        var empSummaryMap = {};
+        var periodFilteredRecords = [];
+        var earnedByPerson = {};
+        var displayNameByKey = {};
+
+        function matchesPeriod(mode, yr, mo, r) {
+          if (mode === 'all') return true;
+          if (mode === 'yearly') return r.year === yr;
+          return r.year === yr && r.month === mo;
+        }
+
+        for (var i = 0; i < recordsWithBalance.length; i++) {
+          var r = recordsWithBalance[i];
+          var dep = r.type === 'Deposit';
+
+          var yearMatches = state.monthlyAllYears || r.year === activeMonthlyYear;
+          var monthMatches = state.monthlyAllMonths || r.month === activeMonthlyMonth;
+          if (yearMatches && monthMatches) {
+            if (dep) monthlyDeposit += r.amount;
+            else monthlyWithdraw += r.amount;
+            monthlyTips += r.meta.tipAmount;
+            if (r.meta.hasDoCL) monthlyDoclFees += r.amount;
+          }
+
+          if (matchesPeriod(state.topSellersMode, activeTopSellersYear, activeTopSellersMonth, r)) {
+            accumulateEmployeeRecordStats(topSellersMap, r);
+          }
+
+          if (matchesPeriod(state.empSummaryMode, activeEmpSummaryYear, activeEmpSummaryMonth, r)) {
+            accumulateEmployeeRecordStats(empSummaryMap, r);
+          }
+
+          var matchesType =
+            state.recordsTypeFilter === 'all' || r.type === state.recordsTypeFilter;
+          if (matchesType && matchesPeriod(state.recordsFilterMode, activeRecordsFilterYear, activeRecordsFilterMonth, r)) {
+            periodFilteredRecords.push(r);
+          }
+
+          var personKey = normalizePersonKey(r.meta.saleBy);
+          if (personKey) {
+            displayNameByKey[personKey] = displayNameByKey[personKey] || cleanPersonName(r.meta.saleBy);
+            if (!earnedByPerson[personKey]) {
+              earnedByPerson[personKey] = {
+                personKey: personKey,
+                person: displayNameByKey[personKey],
+                recordTipsTotal: 0,
+                transactionCount: 0,
+              };
+            }
+            earnedByPerson[personKey].recordTipsTotal += r.meta.tipAmount;
+            earnedByPerson[personKey].transactionCount += 1;
+          }
+        }
+
+        var top5Sellers = Object.keys(topSellersMap)
+          .map(function (k) { return topSellersMap[k]; })
+          .filter(function (item) { return item.totalSaleCount > 0; })
+          .sort(function (a, b) {
+            if (b.totalSaleAmount !== a.totalSaleAmount) return b.totalSaleAmount - a.totalSaleAmount;
+            return a.name.localeCompare(b.name);
+          })
+          .slice(0, 5);
+
+        var employeesSummaryList = Object.keys(empSummaryMap)
+          .map(function (k) { return empSummaryMap[k]; })
+          .sort(function (a, b) {
+            if (b.totalSaleAmount !== a.totalSaleAmount) return b.totalSaleAmount - a.totalSaleAmount;
+            return a.name.localeCompare(b.name);
+          });
+
+        var nameMap = {};
+        Object.keys(earnedByPerson).forEach(function (k) { nameMap[k] = true; });
+        Object.keys(state.owedOverrides).forEach(function (k) {
+          var nk = normalizePersonKey(k);
+          if (nk) {
+            nameMap[nk] = true;
+            displayNameByKey[nk] = displayNameByKey[nk] || cleanPersonName(k);
+          }
+        });
+
+        function getOverrideForKey(key) {
+          if (Object.prototype.hasOwnProperty.call(state.owedOverrides, key)) {
+            return { has: true, val: state.owedOverrides[key] };
+          }
+          var foundKey = Object.keys(state.owedOverrides).find(function (k) {
+            return normalizePersonKey(k) === key;
+          });
+          return foundKey !== undefined
+            ? { has: true, val: state.owedOverrides[foundKey] }
+            : { has: false, val: 0 };
+        }
+
+        function getSettlementForKey(key) {
+          if (state.tipSettlements[key]) return state.tipSettlements[key];
+          var foundKey = Object.keys(state.tipSettlements).find(function (k) {
+            return normalizePersonKey(k) === key;
+          });
+          return foundKey ? state.tipSettlements[foundKey] : null;
+        }
+
+        var tipsLedger = Object.keys(nameMap)
+          .map(function (key) {
+            var fromRecords = earnedByPerson[key] ? earnedByPerson[key].recordTipsTotal : 0;
+            var settlement = getSettlementForKey(key) || {
+              settledBaseline: 0,
+              lastProcessedAt: null,
+            };
+            var computedOwed = Math.max(0, Number((fromRecords - settlement.settledBaseline).toFixed(2)));
+            var overrideInfo = getOverrideForKey(key);
+            var owed = overrideInfo.has
+              ? Math.max(0, Number(overrideInfo.val) || 0)
+              : computedOwed;
+
+            return {
+              personKey: key,
+              person: displayNameByKey[key] || key,
+              fromRecords: fromRecords,
+              owed: owed,
+              transactionCount: earnedByPerson[key] ? earnedByPerson[key].transactionCount : 0,
+              lastProcessedAt: settlement.lastProcessedAt,
+            };
+          })
+          .filter(function (row) {
+            return row.owed > 0;
+          })
+          .sort(function (a, b) {
+            if (b.owed !== a.owed) return b.owed - a.owed;
+            return a.person.localeCompare(b.person);
+          });
+
+        var totalOwedTips = tipsLedger.reduce(function (sum, item) {
+          return sum + item.owed;
+        }, 0);
+
+        return {
+          recordsWithBalance: recordsWithBalance,
+          periodFilteredRecords: periodFilteredRecords,
+          availableYears: availableYears,
+          activeMonthlyYear: activeMonthlyYear,
+          activeMonthlyMonth: activeMonthlyMonth,
+          activeTopSellersYear: activeTopSellersYear,
+          activeTopSellersMonth: activeTopSellersMonth,
+          activeEmpSummaryYear: activeEmpSummaryYear,
+          activeEmpSummaryMonth: activeEmpSummaryMonth,
+          activeRecordsFilterYear: activeRecordsFilterYear,
+          activeRecordsFilterMonth: activeRecordsFilterMonth,
+          top5Sellers: top5Sellers,
+          employeesSummaryList: employeesSummaryList,
+          periodMetrics: {
+            monthlyDeposit: monthlyDeposit,
+            monthlyWithdraw: monthlyWithdraw,
+            monthlyTips: monthlyTips,
+            monthlyDoclFees: monthlyDoclFees,
+            monthlyCashFlow: monthlyDeposit - monthlyWithdraw,
+          },
+          tipsLedger: tipsLedger,
+          totalOwedTips: totalOwedTips,
+        };
+      }
+
+      function applyThemeClass() {
+        document.documentElement.classList.toggle('dark', Boolean(state.darkMode));
+      }
+
+      function renderMetricCard(title, value, highlight, valueColorClass) {
+        var bg = highlight
+          ? 'bg-indigo-50/60 dark:bg-indigo-950/25'
+          : 'bg-white dark:bg-slate-900';
+        var valClass = valueColorClass ? ' ' + valueColorClass : '';
+        return (
+          '<div class="card rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 ' +
+          bg +
+          ' shadow-sm">' +
+          '<div class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">' +
+          escapeHtml(title) +
+          '</div>' +
+          '<div class="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight' +
+          valClass +
+          '">' +
+          escapeHtml(value) +
+          '</div>' +
+          '</div>'
+        );
+      }
+
+      function renderSegmentedButtons(items, isActiveFn, buildAttrsFn) {
+        var btnsHtml = items
+          .map(function (item) {
+            var active = isActiveFn(item);
+            return (
+              '<button type="button" ' +
+              buildAttrsFn(item) +
+              ' class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase transition-all ' +
+              (active
+                ? 'bg-[#f05e1b] text-black shadow-sm'
+                : 'text-slate-600 dark:text-slate-400') +
+              '">' +
+              escapeHtml(item.label) +
+              '</button>'
+            );
+          })
+          .join('');
+
+        return (
+          '<div class="period-switcher inline-flex flex-wrap items-center bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 p-1 rounded-xl gap-0.5">' +
+          btnsHtml +
+          '</div>'
+        );
+      }
+
+      function renderModeSwitcher(prefix, currentMode, years, selectedYear, months, selectedMonth, yearSelectId, monthSelectId) {
+        var modes = [
+          { key: 'all', label: 'ALL TIME' },
+          { key: 'monthly', label: 'MONTH' },
+          { key: 'yearly', label: 'YEAR' },
+        ];
+
+        var yearOpts = years
+          .map(function (yr) {
+            return '<option value="' + yr + '"' + (yr === selectedYear ? ' selected' : '') + '>' + yr + '</option>';
+          })
+          .join('');
+
+        var monthOpts = months
+          .map(function (name, idx) {
+            var mNum = idx + 1;
+            return '<option value="' + mNum + '"' + (mNum === selectedMonth ? ' selected' : '') + '>' + escapeHtml(String(name).toUpperCase()) + '</option>';
+          })
+          .join('');
+
+        var controls =
+          '<div class="flex flex-wrap items-center gap-2">' +
+          renderSegmentedButtons(
+            modes,
+            function (m) { return currentMode === m.key; },
+            function (m) { return 'data-action="' + escapeHtml(prefix + '-mode-' + m.key) + '"'; }
+          );
+
+        if (yearSelectId && (currentMode === 'yearly' || currentMode === 'monthly')) {
+          controls +=
+            '<select id="' +
+            escapeHtml(yearSelectId) +
+            '" class="app-select rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1 text-xs font-medium">' +
+            yearOpts +
+            '</select>';
+        }
+        if (monthSelectId && currentMode === 'monthly') {
+          controls +=
+            '<select id="' +
+            escapeHtml(monthSelectId) +
+            '" class="app-select rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1 text-xs font-medium">' +
+            monthOpts +
+            '</select>';
+        }
+        controls += '</div>';
+        return controls;
+      }
+
+      function renderTypeSwitcher(currentType) {
+        var types = [
+          { key: 'all', label: 'ALL TYPES' },
+          { key: 'Deposit', label: 'DEPOSIT' },
+          { key: 'Withdraw', label: 'WITHDRAW' },
+        ];
+        return renderSegmentedButtons(
+          types,
+          function (t) { return currentType === t.key; },
+          function (t) { return 'data-action="rec-type-' + escapeHtml(t.key) + '"'; }
+        );
+      }
+
+      function renderLimitSelect(id, currentLimit, ariaLabel) {
+        var optionsHtml = LIMIT_CHOICES.map(function (num) {
+          return (
+            '<option value="' +
+            num +
+            '"' +
+            (num === currentLimit ? ' selected' : '') +
+            '>' +
+            num +
+            '</option>'
+          );
+        }).join('');
+
+        return (
+          '<select id="' +
+          escapeHtml(id) +
+          '" aria-label="' +
+          escapeHtml(ariaLabel) +
+          '" class="app-select rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-medium">' +
+          optionsHtml +
+          '</select>'
+        );
+      }
+
+      function renderPaginationControls(config) {
+        var prevDisabled = config.page <= 1;
+        var nextDisabled = config.page >= config.totalPages;
+        var inputDisabled = config.totalPages <= 1;
+
+        return (
+          '<div id="' +
+          escapeHtml(config.containerId) +
+          '" class="px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">' +
+          '<span id="' +
+          escapeHtml(config.statusId) +
+          '" class="text-slate-500 dark:text-slate-400">Page ' +
+          config.page +
+          ' of ' +
+          config.totalPages +
+          ' (' +
+          escapeHtml(config.countLabel) +
+          ')</span>' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+          '<button type="button" data-action="' +
+          escapeHtml(config.prevAction) +
+          '" ' +
+          (prevDisabled ? 'disabled' : '') +
+          ' aria-label="Previous page" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">←</button>' +
+          '<label for="' +
+          escapeHtml(config.inputId) +
+          '" class="text-xs text-slate-500 dark:text-slate-400">Page:</label>' +
+          '<input id="' +
+          escapeHtml(config.inputId) +
+          '" type="number" min="1" max="' +
+          config.totalPages +
+          '" value="' +
+          config.page +
+          '" ' +
+          (inputDisabled ? 'disabled' : '') +
+          ' aria-label="Jump to page" class="w-16 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 text-center text-xs font-normal disabled:opacity-40 disabled:cursor-not-allowed" />' +
+          '<button type="button" data-action="' +
+          escapeHtml(config.nextAction) +
+          '" ' +
+          (nextDisabled ? 'disabled' : '') +
+          ' aria-label="Next page" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">→</button>' +
+          '</div></div>'
+        );
+      }
+
+      function renderEmployeeStatsRowHtml(emp) {
+        return (
+          '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">' +
+          '<td class="py-3 px-4 font-semibold">' +
+          escapeHtml(emp.name) +
+          '</td>' +
+          '<td class="py-3 px-4 text-center font-normal">' +
+          escapeHtml(formatCurrency(emp.totalSaleAmount)) +
+          '</td>' +
+          '<td class="py-3 px-4 text-center font-normal">' +
+          escapeHtml(formatCurrency(emp.totalTips)) +
+          '</td>' +
+          '<td class="py-3 px-4 text-center font-normal">' +
+          emp.totalSaleCount +
+          '</td>' +
+          '<td class="py-3 px-4 text-center font-normal">' +
+          emp.deliveriesMade +
+          '</td>' +
+          '</tr>'
+        );
+      }
+
+      function buildTopSellersRowsHtml(topSellersList) {
+        if (!topSellersList || topSellersList.length === 0) {
+          return '<tr><td colspan="5" class="py-8 text-center text-slate-500 dark:text-slate-400">No seller sales found.</td></tr>';
+        }
+        return topSellersList.map(renderEmployeeStatsRowHtml).join('');
+      }
+
+      function buildEmployeeSummaryPageData(employeesList, searchRaw, limitRaw, pageRaw) {
+        var searchTerm = String(searchRaw || '').trim().toLowerCase();
+        var limit = sanitizeRecordLimit(limitRaw);
+        var filteredEmployees = employeesList.filter(function (emp) {
+          if (!searchTerm) return true;
+          return String(emp.name || '').toLowerCase().indexOf(searchTerm) !== -1;
+        });
+
+        var totalCount = filteredEmployees.length;
+        var totalPages = Math.max(1, Math.ceil(totalCount / limit));
+        var currentPage = sanitizePageNumber(pageRaw, totalPages);
+        var startIdx = (currentPage - 1) * limit;
+        var pageRows = filteredEmployees.slice(startIdx, startIdx + limit);
+
+        var rowsHtml = pageRows.length === 0
+          ? '<tr><td colspan="5" class="py-8 text-center text-slate-500 dark:text-slate-400">' +
+            (searchTerm
+              ? 'No employees match "' + escapeHtml(searchRaw) + '".'
+              : 'No employee sales or deliveries found.') +
+            '</td></tr>'
+          : pageRows.map(renderEmployeeStatsRowHtml).join('');
+
+        return {
+          count: totalCount,
+          limit: limit,
+          page: currentPage,
+          totalPages: totalPages,
+          html: rowsHtml,
+        };
+      }
+
+      function renderEmployeeSummaryPaginationHtml(empBuilt) {
+        return renderPaginationControls({
+          containerId: 'employee-summary-pagination',
+          statusId: 'employee-summary-page-status',
+          inputId: 'employee-summary-page-input',
+          prevAction: 'emp-prev-page',
+          nextAction: 'emp-next-page',
+          page: empBuilt.page,
+          totalPages: empBuilt.totalPages,
+          countLabel: empBuilt.count + ' employee' + (empBuilt.count === 1 ? '' : 's'),
+        });
+      }
+
+      function computeRosterCounts(rosterList) {
+        var counts = { NA: 0, EU: 0, AU: 0, employees: 0 };
+        var list = Array.isArray(rosterList) ? rosterList : [];
+        counts.employees = list.length;
+
+        list.forEach(function (member) {
+          var region = normalizeRegionTimeZone(member && member.timeZone);
+          if (region === 'NA') counts.NA += 1;
+          else if (region === 'EU') counts.EU += 1;
+          else if (region === 'AU') counts.AU += 1;
+        });
+
+        return counts;
+      }
+
+      function renderRosterHeaderStatsHtml(rosterList) {
+        var counts = computeRosterCounts(rosterList);
+        var itemClass = 'px-2.5 py-1 rounded-lg text-xs font-medium uppercase text-slate-600 dark:text-slate-400';
+
+        return (
+          '<div id="roster-header-stats" class="period-switcher inline-flex flex-wrap items-center bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 p-1 rounded-xl gap-0.5">' +
+          '<span class="' + itemClass + '">NA: ' + counts.NA + '</span>' +
+          '<span class="' + itemClass + '">EU: ' + counts.EU + '</span>' +
+          '<span class="' + itemClass + '">AU: ' + counts.AU + '</span>' +
+          '<span class="' + itemClass + '">EMPLOYEES: ' + counts.employees + '</span>' +
+          '</div>'
+        );
+      }
+
+      function renderDateAndDaysCell(member, fieldName, isoDateStr) {
+        var normDate = toIsoDateString(isoDateStr || '');
+        var days = computeDaysSinceDate(normDate);
+        var daysText = days !== null ? days + (days === 1 ? ' day' : ' days') : '—';
+
+        return (
+          '<div class="inline-flex items-center justify-center gap-2 whitespace-nowrap">' +
+          '<input type="date" data-roster-date-field="' +
+          escapeHtml(fieldName) +
+          '" data-id="' +
+          escapeHtml(member.id) +
+          '" value="' +
+          escapeHtml(normDate) +
+          '" class="app-select rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 text-xs" />' +
+          '<span class="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">' +
+          escapeHtml(daysText) +
+          '</span>' +
+          '</div>'
+        );
+      }
+
+      function buildRosterTableHtml() {
+        var sorted = getSortedRosterList();
+        if (sorted.length === 0) {
+          return '<tr><td colspan="8" class="py-10 text-center text-slate-500 dark:text-slate-400">No roster members added yet. Use the form above to add staff.</td></tr>';
+        }
+
+        var prevGroup = null;
+        return sorted
+          .map(function (member) {
+            var normalizedRole = normalizeRosterRole(member.position);
+            var groupKey = getRoleGroupKey(normalizedRole);
+            var isNewRoleGroup = prevGroup !== null && groupKey !== prevGroup;
+            prevGroup = groupKey;
+
+            var trClass =
+              (isNewRoleGroup ? 'role-divider ' : '') +
+              'hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors';
+
+            var displayTz = normalizeRegionTimeZone(member.timeZone) || (toIsoDateString(member.timeZone) ? '' : member.timeZone);
+
+            return (
+              '<tr class="' +
+              trClass +
+              '">' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' +
+              escapeHtml(normalizedRole) +
+              '</td>' +
+              '<td class="py-3 px-3 text-center text-xs font-normal whitespace-nowrap">' +
+              escapeHtml(member.name) +
+              '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' +
+              escapeHtml(member.phoneNumber || '—') +
+              '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' +
+              escapeHtml(member.bankNumber || '—') +
+              '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' +
+              escapeHtml(member.citizenId || '—') +
+              '</td>' +
+              '<td class="py-2.5 px-3 text-center whitespace-nowrap">' +
+              renderDateAndDaysCell(member, 'hireDate', member.hireDate) +
+              '</td>' +
+              '<td class="py-2.5 px-3 text-center whitespace-nowrap">' +
+              renderDateAndDaysCell(member, 'promotionDate', member.promotionDate) +
+              '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' +
+              escapeHtml(displayTz || '—') +
+              '</td>' +
+              '</tr>'
+            );
+          })
+          .join('');
+      }
+
+      function renderRosterView() {
+        var rosterRowsHtml = buildRosterTableHtml();
+        var availableNames = getAvailableEmployeeNamesForRoster(state.rosterNameInput, null);
+        var selectedName = availableNames.indexOf(state.rosterNameInput) !== -1
+          ? state.rosterNameInput
+          : '';
+        state.rosterNameInput = selectedName;
+
+        var selectedRole = isValidRosterRole(state.rosterRoleInput)
+          ? normalizeRosterRole(state.rosterRoleInput)
+          : '';
+        state.rosterRoleInput = selectedRole;
+
+        var nameOptionsHtml =
+          '<option value=""' + (selectedName === '' ? ' selected' : '') + '>Select</option>' +
+          availableNames
+            .map(function (n) {
+              return '<option value="' + escapeHtml(n) + '"' + (n === selectedName ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
+            })
+            .join('');
+
+        var roleOptionsHtml =
+          '<option value=""' + (selectedRole === '' ? ' selected' : '') + '>Select</option>' +
+          ROSTER_ROLES
+            .map(function (r) {
+              return '<option value="' + escapeHtml(r) + '"' + (r === selectedRole ? ' selected' : '') + '>' + escapeHtml(r) + '</option>';
+            })
+            .join('');
+
+        var feedbackHtml = '';
+        if (state.rosterFeedback) {
+          var isErr = state.rosterFeedback.type === 'error';
+          feedbackHtml =
+            '<div id="roster-feedback-banner"><span class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-medium ' +
+            (isErr
+              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400') +
+            '">' +
+            escapeHtml(state.rosterFeedback.message) +
+            '</span></div>';
+        }
+
+        var hasRosterMembers = Array.isArray(state.roster) && state.roster.length > 0;
+
+        return (
+          '<div class="space-y-8">' +
+          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
+          '<div class="flex flex-wrap items-center gap-3">' +
+          '<h2 class="text-base font-semibold uppercase">ROSTER</h2>' +
+          renderRosterHeaderStatsHtml(state.roster) +
+          '<form id="roster-add-form" class="flex flex-wrap items-center gap-2">' +
+          '<label for="roster-name-select" class="sr-only">Name</label>' +
+          '<select id="roster-name-select" ' +
+          (availableNames.length === 0 ? 'disabled' : '') +
+          ' class="app-select rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm">' +
+          nameOptionsHtml +
+          '</select>' +
+          '<label for="roster-role-select" class="sr-only">Role</label>' +
+          '<select id="roster-role-select" class="app-select rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm font-medium">' +
+          roleOptionsHtml +
+          '</select>' +
+          '<button type="submit" ' +
+          (availableNames.length === 0 ? 'disabled' : '') +
+          ' class="px-3.5 py-1.5 rounded-xl bg-[#f05e1b] text-black text-xs sm:text-sm font-medium uppercase shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">ADD</button>' +
+          '<button type="button" data-action="open-edit-roster-position-picker" ' +
+          (!hasRosterMembers ? 'disabled' : '') +
+          ' class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium uppercase border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">EDIT</button>' +
+          '<button type="button" data-action="open-remove-roster-picker" ' +
+          (!hasRosterMembers ? 'disabled' : '') +
+          ' aria-label="Remove employee from roster" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold uppercase text-rose-600 dark:text-rose-400 border border-rose-500/35 hover:bg-rose-500/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">REMOVE</button>' +
+          '</form>' +
+          '</div>' +
+          feedbackHtml +
+          '</div>' +
+          '<div class="table-outer overflow-x-auto"><table class="w-full text-center border-collapse"><thead>' +
+          '<tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">' +
+          '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Position</th>' +
+          '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Name</th>' +
+          '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Phone #</th>' +
+          '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Bank #</th>' +
+          '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Citizen ID</th>' +
+          '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Hire Date</th>' +
+          '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Promotion Date</th>' +
+          '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Time Zone</th>' +
+          '</tr></thead><tbody id="roster-tbody" class="text-sm">' +
+          rosterRowsHtml +
+          '</tbody></table></div>' +
+          '</section>' +
+          '</div>'
+        );
+      }
+
+      function buildEmployeeInfoPageData(headers, rows, searchRaw, limitRaw, pageRaw) {
+        var rawHeaders = Array.isArray(headers) && headers.length > 0
+          ? headers
+          : ['Timestamp', 'Employee Name', 'Role', 'Phone', 'Email'];
+        var visibleHeaders = rawHeaders.slice(1);
+        var searchTerm = String(searchRaw || '').trim().toLowerCase();
+        var limit = sanitizeRecordLimit(limitRaw);
+
+        var filtered = (Array.isArray(rows) ? rows : []).filter(function (row) {
+          if (!searchTerm) return true;
+          var haystack = row && row.searchText
+            ? row.searchText
+            : (row && Array.isArray(row.cells) ? row.cells.join(' ') : '').toLowerCase();
+          return haystack.indexOf(searchTerm) !== -1;
+        });
+
+        var totalCount = filtered.length;
+        var totalPages = Math.max(1, Math.ceil(totalCount / limit));
+        var currentPage = sanitizePageNumber(pageRaw, totalPages);
+        var startIdx = (currentPage - 1) * limit;
+        var pageRows = filtered.slice(startIdx, startIdx + limit);
+
+        var theadHtml =
+          '<tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">' +
+          visibleHeaders
+            .map(function (h, idx) {
+              return (
+                '<th class="py-3 px-4 font-semibold ' +
+                (idx === 0 ? 'whitespace-nowrap' : '') +
+                '">' +
+                escapeHtml(h) +
+                '</th>'
+              );
+            })
+            .join('') +
+          '</tr>';
+
+        var tbodyHtml = '';
+        if (pageRows.length === 0) {
+          tbodyHtml =
+            '<tr><td colspan="' +
+            Math.max(1, visibleHeaders.length) +
+            '" class="py-10 text-center text-slate-500 dark:text-slate-400">' +
+            (searchTerm
+              ? 'No Google Form responses match "' + escapeHtml(searchRaw) + '".'
+              : state.employeeInfoSyncing
+                ? 'Loading employee info from Google Sheets...'
+                : 'No Google Form responses loaded yet. Click Sync Now above or paste CSV rows below.') +
+            '</td></tr>';
+        } else {
+          tbodyHtml = pageRows
+            .map(function (row) {
+              var visibleCells = (row && Array.isArray(row.cells) ? row.cells : []).slice(1);
+              var cellsHtml = visibleHeaders
+                .map(function (_h, cIdx) {
+                  var val = visibleCells[cIdx] != null ? visibleCells[cIdx] : '';
+                  return (
+                    '<td class="py-3 px-4 text-slate-800 dark:text-slate-200 ' +
+                    (cIdx === 0 ? 'font-semibold whitespace-nowrap' : 'font-normal') +
+                    '">' +
+                    escapeHtml(val) +
+                    '</td>'
+                  );
+                })
+                .join('');
+
+              return '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">' + cellsHtml + '</tr>';
+            })
+            .join('');
+        }
+
+        return {
+          count: totalCount,
+          limit: limit,
+          page: currentPage,
+          totalPages: totalPages,
+          theadHtml: theadHtml,
+          tbodyHtml: tbodyHtml,
+        };
+      }
+
+      function renderEmployeeInfoPaginationHtml(infoBuilt) {
+        return renderPaginationControls({
+          containerId: 'employee-info-pagination',
+          statusId: 'employee-info-page-status',
+          inputId: 'employee-info-page-input',
+          prevAction: 'empinfo-prev-page',
+          nextAction: 'empinfo-next-page',
+          page: infoBuilt.page,
+          totalPages: infoBuilt.totalPages,
+          countLabel: infoBuilt.count + ' response' + (infoBuilt.count === 1 ? '' : 's'),
+        });
+      }
+
+      function buildBankRecordsPageData(recordsList, searchRaw, limitRaw, pageRaw) {
+        var searchTerm = String(searchRaw || '').trim().toLowerCase();
+        var limit = sanitizeRecordLimit(limitRaw);
+
+        var matched = recordsList.filter(function (rec) {
+          if (!searchTerm) return true;
+          var haystack = [
+            rec.id,
+            rec.timestamp,
+            normalizeTxType(rec.type),
+            String(rec.amount),
+            formatCurrency(rec.amount),
+            rec.description,
+          ]
+            .join(' ')
+            .toLowerCase();
+          return haystack.indexOf(searchTerm) !== -1;
+        });
+
+        var totalMatched = matched.length;
+        var totalPages = Math.max(1, Math.ceil(totalMatched / limit));
+        var currentPage = sanitizePageNumber(pageRaw, totalPages);
+        var startIdx = (currentPage - 1) * limit;
+        var visibleRows = matched.slice(startIdx, startIdx + limit);
+
+        var rowsHtml = '';
+        if (visibleRows.length === 0) {
+          rowsHtml =
+            '<tr><td colspan="7" class="py-10 text-center text-slate-500 dark:text-slate-400">' +
+            (searchTerm
+              ? 'No transactions match "' + escapeHtml(searchRaw) + '".'
+              : 'No bank records available for this filter. Paste a CSV above to import transactions.') +
+            '</td></tr>';
+        } else {
+          rowsHtml = visibleRows
+            .map(function (rec) {
+              var displayType = normalizeTxType(rec.type).toUpperCase();
+              var isEditing = state.editingId === rec.id;
+              var isDeposit = displayType === 'DEPOSIT';
+              var badgeClass = isDeposit
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                : 'bg-rose-500/15 text-rose-700 dark:text-rose-400';
+              var amountColorClass = isDeposit
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-rose-600 dark:text-rose-400';
+
+              var amountCell = isEditing
+                ? '<div class="inline-flex items-center justify-end gap-1.5">' +
+                  '<input id="edit-amount-input" type="number" step="0.01" min="0" value="' +
+                  escapeHtml(state.editAmountValue) +
+                  '" class="w-24 rounded-lg border border-indigo-500 bg-white dark:bg-slate-950 px-2 py-1 text-right text-xs" />' +
+                  '<button type="button" data-action="save-edit" data-id="' +
+                  escapeHtml(rec.id) +
+                  '" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium">Save</button>' +
+                  '<button type="button" data-action="cancel-edit" class="px-2 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-xs font-medium">Cancel</button>' +
+                  '</div>'
+                : '<span class="font-normal ' + amountColorClass + '">' + escapeHtml(formatCurrency(rec.amount)) + '</span>';
+
+              var tagsHtml = rec.meta.deliveryBy
+                ? '<div class="mt-1 flex flex-wrap gap-1.5"><span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">Delivery by: ' +
+                  escapeHtml(rec.meta.deliveryBy) +
+                  '</span></div>'
+                : '';
+
+              return (
+                '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">' +
+                '<td class="py-3 px-4 text-xs font-normal whitespace-nowrap">' +
+                escapeHtml(rec.id) +
+                '</td>' +
+                '<td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">' +
+                escapeHtml(rec.timestamp) +
+                '</td>' +
+                '<td class="py-3 px-4 whitespace-nowrap"><span class="inline-flex items-center uppercase px-2.5 py-0.5 rounded-full text-xs font-medium ' +
+                badgeClass +
+                '">' +
+                escapeHtml(displayType) +
+                '</span></td>' +
+                '<td class="py-3 px-4 text-right whitespace-nowrap">' +
+                amountCell +
+                '</td>' +
+                '<td class="py-3 px-4 max-w-md"><div class="text-slate-800 dark:text-slate-200">' +
+                escapeHtml(rec.description) +
+                '</div>' +
+                tagsHtml +
+                '</td>' +
+                '<td class="py-3 px-4 text-right font-normal whitespace-nowrap">' +
+                escapeHtml(formatCurrency(rec.newBalance)) +
+                '</td>' +
+                '<td class="py-3 px-4 text-right whitespace-nowrap"><div class="inline-flex items-center gap-2">' +
+                '<button type="button" data-action="start-edit" data-id="' +
+                escapeHtml(rec.id) +
+                '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">EDIT</button>' +
+                '<button type="button" data-action="request-delete-row" data-id="' +
+                escapeHtml(rec.id) +
+                '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-500/10">DELETE</button>' +
+                '</div></td>' +
+                '</tr>'
+              );
+            })
+            .join('');
+        }
+
+        return {
+          totalMatched: totalMatched,
+          limit: limit,
+          page: currentPage,
+          totalPages: totalPages,
+          html: rowsHtml,
+        };
+      }
+
+      function renderBankRecordsPaginationHtml(recBuilt) {
+        return renderPaginationControls({
+          containerId: 'bank-records-pagination',
+          statusId: 'bank-records-page-status',
+          inputId: 'bank-records-page-input',
+          prevAction: 'rec-prev-page',
+          nextAction: 'rec-next-page',
+          page: recBuilt.page,
+          totalPages: recBuilt.totalPages,
+          countLabel: recBuilt.totalMatched + ' record' + (recBuilt.totalMatched === 1 ? '' : 's'),
+        });
+      }
+
+      function buildOverviewPeriodPrefix(allMonths, monthNum, allYears, yearNum) {
+        var monthLabel = allMonths ? '' : MONTH_NAMES[monthNum - 1] || '';
+        var yearLabel = allYears ? '' : String(yearNum || '');
+        return [monthLabel, yearLabel].filter(Boolean).join(' ') || 'Total';
+      }
+
+      function renderDashboardView(data) {
+        var pm = data.periodMetrics;
+        var monthlyCashFlowColorClass =
+          pm.monthlyCashFlow >= 0
+            ? 'text-emerald-600 dark:text-emerald-400'
+            : 'text-rose-600 dark:text-rose-400';
+
+        var allMonthsSelected = Boolean(state.monthlyAllMonths);
+        var allYearsSelected = Boolean(state.monthlyAllYears);
+        var periodPrefix = buildOverviewPeriodPrefix(
+          allMonthsSelected,
+          data.activeMonthlyMonth,
+          allYearsSelected,
+          data.activeMonthlyYear
+        );
+
+        var monthItems = [{ value: 'all', label: 'ALL TIME' }].concat(
+          MONTH_NAMES.map(function (monthName, idx) {
+            return { value: String(idx + 1), label: String(monthName).toUpperCase() };
+          })
+        );
+
+        var yearItems = [{ value: 'all', label: 'ALL TIME' }].concat(
+          data.availableYears.map(function (yr) {
+            return { value: String(yr), label: String(yr) };
+          })
+        );
+
+        var monthlyCardsHtml =
+          '<section class="grid-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">' +
+          renderMetricCard(periodPrefix + ' Deposit', formatCurrency(pm.monthlyDeposit), false, 'text-emerald-600 dark:text-emerald-400') +
+          renderMetricCard(periodPrefix + ' Withdraw', formatCurrency(pm.monthlyWithdraw), false, 'text-rose-600 dark:text-rose-400') +
+          renderMetricCard(periodPrefix + ' Tips', formatCurrency(pm.monthlyTips), false, 'text-purple-600 dark:text-purple-400') +
+          renderMetricCard(periodPrefix + ' DoCL Fees', formatCurrency(pm.monthlyDoclFees), false, 'text-rose-600 dark:text-rose-400') +
+          renderMetricCard(periodPrefix + ' Cash Flow', formatCurrency(pm.monthlyCashFlow), true, monthlyCashFlowColorClass) +
+          '</section>';
+
+        var topSellersRowsHtml = buildTopSellersRowsHtml(data.top5Sellers);
+        var currentEmpLimit = sanitizeRecordLimit(state.empSummaryLimit);
+        var empSummaryBuilt = buildEmployeeSummaryPageData(
+          data.employeesSummaryList,
+          state.employeeSearch,
+          currentEmpLimit,
+          state.empSummaryPage
+        );
+        state.empSummaryPage = empSummaryBuilt.page;
+
+        var empTableHeaderHtml =
+          '<tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">' +
+          '<th class="py-3 px-4 font-semibold">Name</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Sale Amount</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Tips</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Sale Count</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Deliveries</th>' +
+          '</tr>';
+
+        return (
+          '<div class="space-y-8">' +
+          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-5">' +
+          '<div><h2 class="text-lg font-semibold uppercase">OVERVIEW</h2></div>' +
+          '<div class="space-y-2.5">' +
+          '<div class="flex flex-wrap items-center gap-2 text-xs">' +
+          '<span class="font-medium uppercase text-slate-500 dark:text-slate-400">MONTHS:</span>' +
+          renderSegmentedButtons(
+            monthItems,
+            function (item) {
+              return item.value === 'all'
+                ? allMonthsSelected
+                : !allMonthsSelected && parseInt(item.value, 10) === data.activeMonthlyMonth;
+            },
+            function (item) {
+              return 'data-action="set-monthly-month" data-month="' + escapeHtml(item.value) + '"';
+            }
+          ) +
+          '</div>' +
+          '<div class="flex flex-wrap items-center gap-2 text-xs">' +
+          '<span class="font-medium uppercase text-slate-500 dark:text-slate-400">YEARS:</span>' +
+          renderSegmentedButtons(
+            yearItems,
+            function (item) {
+              return item.value === 'all'
+                ? allYearsSelected
+                : !allYearsSelected && parseInt(item.value, 10) === data.activeMonthlyYear;
+            },
+            function (item) {
+              return 'data-action="set-monthly-year" data-year="' + escapeHtml(item.value) + '"';
+            }
+          ) +
+          '</div>' +
+          '</div>' +
+          monthlyCardsHtml +
+          '</section>' +
+          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
+          '<div><h2 class="text-base font-semibold uppercase">TOP 5 SELLERS</h2></div>' +
+          '<div class="flex flex-wrap items-center gap-3">' +
+          renderModeSwitcher(
+            'top',
+            state.topSellersMode,
+            data.availableYears,
+            data.activeTopSellersYear,
+            MONTH_NAMES,
+            data.activeTopSellersMonth,
+            'top-sellers-year-select',
+            'top-sellers-month-select'
+          ) +
+          '</div>' +
+          '</div>' +
+          '<div class="table-outer overflow-hidden">' +
+          '<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead>' +
+          empTableHeaderHtml +
+          '</thead><tbody id="top-sellers-tbody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70 text-sm">' +
+          topSellersRowsHtml +
+          '</tbody></table></div></div></section>' +
+          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
+          '<div><h2 class="text-base font-semibold uppercase">EMPLOYEE STATISTICS</h2></div>' +
+          '<div class="flex flex-wrap items-center gap-3">' +
+          '<input id="employee-search-input" type="search" value="' +
+          escapeHtml(state.employeeSearch) +
+          '" placeholder="Search" class="w-48 sm:w-56 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
+          renderModeSwitcher(
+            'emp',
+            state.empSummaryMode,
+            data.availableYears,
+            data.activeEmpSummaryYear,
+            MONTH_NAMES,
+            data.activeEmpSummaryMonth,
+            'emp-summary-year-select',
+            'emp-summary-month-select'
+          ) +
+          renderLimitSelect('employee-summary-limit-select', currentEmpLimit, 'Rows per page') +
+          '<span id="employee-summary-count-label" class="text-xs text-slate-500 dark:text-slate-400">' +
+          empSummaryBuilt.count + ' employee' + (empSummaryBuilt.count === 1 ? '' : 's') +
+          '</span>' +
+          '</div>' +
+          '</div>' +
+          '<div class="table-outer overflow-hidden">' +
+          '<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead>' +
+          empTableHeaderHtml +
+          '</thead><tbody id="employee-summary-tbody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70 text-sm">' +
+          empSummaryBuilt.html +
+          '</tbody></table></div>' +
+          renderEmployeeSummaryPaginationHtml(empSummaryBuilt) +
+          '</div></section>' +
+          '</div>'
+        );
+      }
+
+      function renderEmployeeInfoView() {
+        var currentInfoLimit = sanitizeRecordLimit(state.employeeInfoLimit);
+        var infoBuilt = buildEmployeeInfoPageData(
+          state.employeeFormHeaders,
+          state.employeeFormRows,
+          state.employeeInfoSearch,
+          currentInfoLimit,
+          state.employeeInfoPage
+        );
+        state.employeeInfoPage = infoBuilt.page;
+
+        var statusHtml = '';
+        if (state.employeeInfoStatus) {
+          var isError = state.employeeInfoStatus.type === 'error';
+          statusHtml =
+            '<span class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-medium ' +
+            (isError
+              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400') +
+            '">' +
+            escapeHtml(state.employeeInfoStatus.message) +
+            '</span>';
+        }
+
+        var lastSyncLabel = state.employeeFormLastSync
+          ? 'Last synced: ' + state.employeeFormLastSync
+          : 'Not synced yet';
+
+        return (
+          '<div class="space-y-8">' +
+          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<div>' +
+          '<h2 class="text-base font-semibold uppercase">EMPLOYEE INFO</h2>' +
+          '<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">' +
+          escapeHtml(lastSyncLabel) +
+          '</p>' +
+          '</div>' +
+          '<form id="employee-form-link-form" class="space-y-3">' +
+          '<div class="space-y-1">' +
+          '<label for="employee-form-csv-url" class="block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Published Google Sheets Responses CSV URL</label>' +
+          '<input id="employee-form-csv-url" type="url" value="' +
+          escapeHtml(state.employeeFormUrl) +
+          '" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm" />' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-3 pt-1">' +
+          '<div class="flex flex-wrap items-center gap-3">' +
+          '<button type="submit" ' +
+          (state.employeeInfoSyncing ? 'disabled' : '') +
+          ' class="px-4 py-2 rounded-xl bg-[#f05e1b] text-black text-sm font-medium uppercase shadow-sm disabled:opacity-50">' +
+          (state.employeeInfoSyncing ? 'SYNCING...' : 'SYNC NOW') +
+          '</button>' +
+          '<label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 cursor-pointer select-none">' +
+          '<input id="employee-form-autosync-toggle" type="checkbox" ' +
+          (state.employeeFormAutoSync ? 'checked' : '') +
+          ' class="rounded border-slate-300 dark:border-slate-700" />' +
+          '<span>Auto-Sync every 60s</span>' +
+          '</label>' +
+          '</div>' +
+          statusHtml +
+          '</div>' +
+          '</form>' +
+          '<details class="pt-2 border-t border-slate-200/70 dark:border-slate-800/70">' +
+          '<summary class="text-xs font-medium uppercase text-slate-500 dark:text-slate-400 cursor-pointer select-none">PASTE FORM RESPONSES CSV MANUALLY</summary>' +
+          '<div class="mt-3 space-y-2.5">' +
+          '<textarea id="employee-info-csv-paste" rows="3" placeholder="Paste Google Form responses CSV rows here..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm">' +
+          escapeHtml(state.employeeInfoCsvPaste) +
+          '</textarea>' +
+          '<button type="button" data-action="empinfo-apply-pasted-csv" class="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium uppercase transition-colors">LOAD PASTED CSV</button>' +
+          '</div>' +
+          '</details>' +
+          '</section>' +
+          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
+          '<div><h2 class="text-base font-semibold uppercase">EMPLOYEE INFORMATION</h2></div>' +
+          '<div class="flex flex-wrap items-center gap-3">' +
+          '<input id="employee-info-search-input" type="search" value="' +
+          escapeHtml(state.employeeInfoSearch) +
+          '" placeholder="Search" class="w-48 sm:w-56 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
+          renderLimitSelect('employee-info-limit-select', currentInfoLimit, 'Rows per page') +
+          '<button type="button" ' +
+          (state.employeeFormRows.length === 0 ? 'disabled' : '') +
+          ' data-action="empinfo-clear-responses" class="px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase text-rose-600 dark:text-rose-400 border border-rose-500/35 hover:bg-rose-500/10 disabled:opacity-35 disabled:cursor-not-allowed transition-colors">CLEAR RESPONSES</button>' +
+          '</div>' +
+          '</div>' +
+          '<div class="table-outer overflow-hidden">' +
+          '<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead>' +
+          infoBuilt.theadHtml +
+          '</thead><tbody id="employee-info-tbody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70 text-sm">' +
+          infoBuilt.tbodyHtml +
+          '</tbody></table></div>' +
+          renderEmployeeInfoPaginationHtml(infoBuilt) +
+          '</div></section>' +
+          '</div>'
+        );
+      }
+
+      function renderModalShell(dialogId, titleId, title, bodyHtml, footerHtml) {
+        return (
+          '<div id="confirm-modal-backdrop" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">' +
+          '<div' +
+          (dialogId ? ' id="' + escapeHtml(dialogId) + '"' : '') +
+          ' role="dialog" aria-modal="true" aria-labelledby="' +
+          escapeHtml(titleId) +
+          '" class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl space-y-4">' +
+          '<h3 id="' +
+          escapeHtml(titleId) +
+          '" class="text-lg font-semibold text-slate-900 dark:text-slate-100">' +
+          escapeHtml(title) +
+          '</h3>' +
+          bodyHtml +
+          '<div class="flex items-center justify-end gap-2.5 pt-2">' +
+          '<button type="button" data-action="cancel-confirm-modal" class="px-4 py-2 rounded-xl text-sm font-medium border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Cancel</button>' +
+          footerHtml +
+          '</div></div></div>'
+        );
+      }
+
+      function renderConfirmModal(data) {
+        if (
+          !state.showEditRosterPositionPicker &&
+          !state.showRemoveRosterPicker &&
+          !state.pendingDeleteId &&
+          !state.confirmClearRecords &&
+          !state.pendingDeleteRosterId
+        ) {
+          return '';
+        }
+
+        if (state.showEditRosterPositionPicker) {
+          var sortedForEdit = getSortedRosterList();
+          var validEditMember = sortedForEdit.find(function (m) {
+            return m.id === state.editRosterPositionMemberId;
+          });
+          if (!validEditMember && sortedForEdit.length > 0) {
+            validEditMember = sortedForEdit[0];
+            state.editRosterPositionMemberId = validEditMember.id;
+            state.editRosterPositionValue = normalizeRosterRole(validEditMember.position);
+          }
+
+          var editEmpOptionsHtml = sortedForEdit
+            .map(function (m) {
+              return (
+                '<option value="' +
+                escapeHtml(m.id) +
+                '"' +
+                (validEditMember && m.id === validEditMember.id ? ' selected' : '') +
+                '>' +
+                escapeHtml(m.name) +
+                '</option>'
+              );
+            })
+            .join('');
+
+          var activePos = normalizeRosterRole(state.editRosterPositionValue);
+          state.editRosterPositionValue = activePos;
+
+          var posOptionsHtml = ROSTER_ROLES
+            .map(function (r) {
+              return (
+                '<option value="' +
+                escapeHtml(r) +
+                '"' +
+                (r === activePos ? ' selected' : '') +
+                '>' +
+                escapeHtml(r) +
+                '</option>'
+              );
+            })
+            .join('');
+
+          return renderModalShell(
+            'edit-roster-position-modal',
+            'edit-roster-position-title',
+            'Edit Employee Position',
+            '<p class="text-sm text-slate-600 dark:text-slate-300">Select an employee from the roster to change only their position:</p>' +
+              '<div class="space-y-3">' +
+              '<div class="space-y-1.5">' +
+              '<label for="edit-roster-position-employee-select" class="block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Rostered Employee</label>' +
+              '<select id="edit-roster-position-employee-select" class="app-select w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm">' +
+              editEmpOptionsHtml +
+              '</select>' +
+              '</div>' +
+              '<div class="space-y-1.5">' +
+              '<label for="edit-roster-position-role-select" class="block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Position</label>' +
+              '<select id="edit-roster-position-role-select" class="app-select w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm">' +
+              posOptionsHtml +
+              '</select>' +
+              '</div>' +
+              '</div>',
+            '<button type="button" data-action="confirm-edit-roster-position" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#f05e1b] text-black hover:opacity-95 transition-colors shadow-sm">Save Position</button>'
+          );
+        }
+
+        if (state.showRemoveRosterPicker) {
+          var sortedRoster = getSortedRosterList();
+          var selectedRemoveId = state.removeRosterSelectedId;
+          if (!sortedRoster.some(function (m) { return m.id === selectedRemoveId; })) {
+            selectedRemoveId = sortedRoster.length > 0 ? sortedRoster[0].id : '';
+            state.removeRosterSelectedId = selectedRemoveId;
+          }
+
+          var pickerOptionsHtml = sortedRoster
+            .map(function (m) {
+              return (
+                '<option value="' +
+                escapeHtml(m.id) +
+                '"' +
+                (m.id === selectedRemoveId ? ' selected' : '') +
+                '>' +
+                escapeHtml(m.name) +
+                '</option>'
+              );
+            })
+            .join('');
+
+          return renderModalShell(
+            'remove-roster-picker-modal',
+            'confirm-modal-title',
+            'Remove Employee from Roster',
+            '<p class="text-sm text-slate-600 dark:text-slate-300">Select which employee currently added to the roster you want to remove:</p>' +
+              '<div class="space-y-1.5">' +
+              '<label for="remove-roster-employee-select" class="block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Rostered Employee</label>' +
+              '<select id="remove-roster-employee-select" class="app-select w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm">' +
+              pickerOptionsHtml +
+              '</select>' +
+              '</div>',
+            '<button type="button" data-action="confirm-remove-selected-roster-member" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors shadow-sm">Remove</button>'
+          );
+        }
+
+        var modalTitle = '';
+        var modalMessage = '';
+        var confirmAction = '';
+        var confirmLabel = 'Confirm';
+
+        if (state.pendingDeleteRosterId) {
+          var targetRoster = state.roster.find(function (m) {
+            return m.id === state.pendingDeleteRosterId;
+          });
+          modalTitle = 'Remove Roster Member?';
+          modalMessage = targetRoster
+            ? 'Are you sure you want to remove "' +
+              targetRoster.name +
+              '" (' +
+              normalizeRosterRole(targetRoster.position) +
+              ') from the roster?'
+            : 'Are you sure you want to remove this member from the roster?';
+          confirmAction = 'confirm-delete-roster-member';
+          confirmLabel = 'Remove Member';
+        } else if (state.pendingDeleteId) {
+          var targetRec = data.recordsWithBalance.find(function (r) {
+            return r.id === state.pendingDeleteId;
+          });
+          modalTitle = 'Delete Bank Record?';
+          modalMessage = targetRec
+            ? 'Are you sure you want to delete transaction "' +
+              targetRec.id +
+              '" (' +
+              formatCurrency(targetRec.amount) +
+              ')?'
+            : 'Are you sure you want to delete this bank record?';
+          confirmAction = 'confirm-delete-row';
+          confirmLabel = 'Delete Record';
+        } else if (state.confirmClearRecords) {
+          modalTitle = 'Clear All Records?';
+          modalMessage =
+            'Are you sure you want to clear all bank records and related tip balances? This cannot be undone.';
+          confirmAction = 'confirm-clear-records';
+          confirmLabel = 'Clear Records';
+        }
+
+        return renderModalShell(
+          '',
+          'confirm-modal-title',
+          modalTitle,
+          '<p class="text-sm text-slate-600 dark:text-slate-300">' + escapeHtml(modalMessage) + '</p>',
+          '<button type="button" data-action="' +
+            escapeHtml(confirmAction) +
+            '" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors shadow-sm">' +
+            escapeHtml(confirmLabel) +
+            '</button>'
+        );
+      }
+
+      function renderRecordsView(data) {
+        var allRows = data.recordsWithBalance;
+        var currentLimit = sanitizeRecordLimit(state.recordsLimit);
+        var built = buildBankRecordsPageData(
+          data.periodFilteredRecords,
+          state.recordsSearch,
+          currentLimit,
+          state.recordsPage
+        );
+        state.recordsPage = built.page;
+
+        var reportHtml = '';
+        if (state.importReport) {
+          var errs = (state.importReport.errors || [])
+            .map(function (err) {
+              return '<span class="text-rose-500 font-medium">' + escapeHtml(err) + '</span>';
+            })
+            .join('');
+          reportHtml =
+            '<div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm">' +
+            '<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-medium">Added: ' +
+            state.importReport.added +
+            '</span>' +
+            '<span class="px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">Skipped duplicates: ' +
+            state.importReport.skipped +
+            '</span>' +
+            errs +
+            '</div>';
+        }
+
+        return (
+          '<div class="space-y-8">' +
+          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6">' +
+          '<div class="mb-3"><h2 class="text-base font-semibold uppercase">IMPORT CSV</h2></div>' +
+          '<form id="csv-import-form" class="space-y-3">' +
+          '<textarea id="csv-textarea" rows="4" placeholder="Paste CSV" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm">' +
+          escapeHtml(state.csvText) +
+          '</textarea>' +
+          '<div class="flex flex-wrap items-center justify-between gap-3">' +
+          '<button type="submit" class="px-4 py-2 rounded-xl bg-[#f05e1b] text-black text-sm font-medium uppercase shadow-sm">IMPORT CSV</button>' +
+          reportHtml +
+          '</div></form></section>' +
+          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">' +
+          '<div><h2 class="text-base font-semibold uppercase">BANK RECORDS</h2></div>' +
+          '<div class="flex flex-wrap items-center gap-3">' +
+          '<input id="bank-records-search-input" type="search" value="' +
+          escapeHtml(state.recordsSearch) +
+          '" placeholder="Search" class="w-48 sm:w-56 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
+          renderTypeSwitcher(state.recordsTypeFilter) +
+          renderModeSwitcher(
+            'rec',
+            state.recordsFilterMode,
+            data.availableYears,
+            data.activeRecordsFilterYear,
+            MONTH_NAMES,
+            data.activeRecordsFilterMonth,
+            'records-filter-year-select',
+            'records-filter-month-select'
+          ) +
+          renderLimitSelect('bank-records-limit-select', currentLimit, 'Rows to show') +
+          '<button type="button" ' +
+          (allRows.length === 0 ? 'disabled' : '') +
+          ' data-action="request-clear-records" class="px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase text-rose-600 dark:text-rose-400 border border-rose-500/35 hover:bg-rose-500/10 disabled:opacity-35 disabled:cursor-not-allowed transition-colors">CLEAR RECORDS</button>' +
+          '</div></div>' +
+          '<div class="table-outer overflow-hidden">' +
+          '<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead>' +
+          '<tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">' +
+          '<th class="py-3 px-4 font-semibold">Transaction ID</th>' +
+          '<th class="py-3 px-4 font-semibold">Timestamp</th>' +
+          '<th class="py-3 px-4 font-semibold">Type</th>' +
+          '<th class="py-3 px-4 font-semibold text-right">Amount</th>' +
+          '<th class="py-3 px-4 font-semibold">Description</th>' +
+          '<th class="py-3 px-4 font-semibold text-right">New Balance</th>' +
+          '<th class="py-3 px-4 font-semibold text-right">Actions</th>' +
+          '</tr></thead><tbody id="bank-records-tbody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70 text-sm">' +
+          built.html +
+          '</tbody></table></div>' +
+          renderBankRecordsPaginationHtml(built) +
+          '</div></section>' +
+          '</div>'
+        );
+      }
+
+      function renderTipsView(data) {
+        var ledger = data.tipsLedger;
+        var totalOwedTips = data.totalOwedTips;
+
+        var tipsRowsHtml = ledger.length === 0
+          ? '<tr><td colspan="6" class="py-10 text-center font-bold uppercase text-slate-500 dark:text-slate-400">NO UNPAID TIPS RIGHT NOW</td></tr>'
+          : ledger
+              .map(function (row) {
+                var isEditingOwed = state.editingOwedPerson === row.personKey;
+                var owedCell = isEditingOwed
+                  ? '<div class="inline-flex items-center justify-end gap-1.5">' +
+                    '<input id="edit-owed-input" type="number" step="0.01" min="0" value="' +
+                    escapeHtml(state.editOwedValue) +
+                    '" class="w-24 rounded-lg border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2 py-1 text-right text-xs" />' +
+                    '<button type="button" data-action="save-owed" data-person="' +
+                    escapeHtml(row.personKey) +
+                    '" class="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium">Save</button>' +
+                    '<button type="button" data-action="cancel-owed" class="px-2 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-xs font-medium">Cancel</button>' +
+                    '</div>'
+                  : '<div class="inline-flex items-center justify-end gap-2">' +
+                    '<span class="inline-block px-2.5 py-0.5 rounded-lg font-normal bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/40">' +
+                    escapeHtml(formatCurrency(row.owed)) +
+                    '</span>' +
+                    '<button type="button" data-action="start-owed-edit" data-person="' +
+                    escapeHtml(row.personKey) +
+                    '" class="px-2 py-0.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Edit Owed</button>' +
+                    '</div>';
+
+                return (
+                  '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">' +
+                  '<td class="py-3.5 px-5 font-semibold">' +
+                  escapeHtml(row.person) +
+                  '</td>' +
+                  '<td class="py-3.5 px-5 text-right font-normal text-slate-600 dark:text-slate-300">' +
+                  row.transactionCount +
+                  '</td>' +
+                  '<td class="py-3.5 px-5 text-right font-normal text-slate-600 dark:text-slate-300">' +
+                  escapeHtml(formatCurrency(row.fromRecords)) +
+                  '</td>' +
+                  '<td class="py-3.5 px-5 text-right">' +
+                  owedCell +
+                  '</td>' +
+                  '<td class="py-3.5 px-5 text-xs text-slate-500 dark:text-slate-400">' +
+                  escapeHtml(row.lastProcessedAt || 'Never') +
+                  '</td>' +
+                  '<td class="py-3.5 px-5 text-right"><button type="button" data-action="process-person" data-person="' +
+                  escapeHtml(row.personKey) +
+                  '" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors">Process Payout</button></td>' +
+                  '</tr>'
+                );
+              })
+              .join('');
+
+        return (
+          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
+          '<div><h2 class="text-lg font-semibold uppercase">TIPS</h2></div>' +
+          '<div class="flex flex-wrap items-center gap-3"><div class="inline-flex items-baseline gap-2"><span class="text-xs font-medium uppercase text-slate-500 dark:text-slate-400">TOTAL UNPAID TIPS:</span>' +
+          '<span class="text-xs font-normal text-rose-600 dark:text-rose-400">' +
+          escapeHtml(formatUnpaidTotalTips(totalOwedTips)) +
+          '</span></div>' +
+          '<button type="button" ' +
+          (totalOwedTips <= 0 ? 'disabled' : '') +
+          ' data-action="process-all" class="px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase text-rose-600 dark:text-rose-400 border border-rose-500/35 hover:bg-rose-500/10 disabled:opacity-35 disabled:cursor-not-allowed transition-colors">PROCESS ALL</button></div></div>' +
+          '<div class="table-outer overflow-hidden">' +
+          '<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead>' +
+          '<tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">' +
+          '<th class="py-3 px-5 font-semibold">Sale By</th>' +
+          '<th class="py-3 px-5 font-semibold text-right">Matched Records</th>' +
+          '<th class="py-3 px-5 font-semibold text-right">Total Tips ($)</th>' +
+          '<th class="py-3 px-5 font-semibold text-right">Amount Owed</th>' +
+          '<th class="py-3 px-5 font-semibold">Last Processed</th>' +
+          '<th class="py-3 px-5 font-semibold text-right">Action</th>' +
+          '</tr></thead><tbody id="tips-ledger-tbody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70 text-sm">' +
+          tipsRowsHtml +
+          '</tbody></table></div></div></section>'
+        );
+      }
+
+      function render() {
+        applyThemeClass();
+        var data = computeData();
+
+        var bodyContent = '';
+        if (state.activeTab === 'dashboard') {
+          bodyContent = renderDashboardView(data);
+        } else if (state.activeTab === 'records') {
+          bodyContent = renderRecordsView(data);
+        } else if (state.activeTab === 'roster') {
+          bodyContent = renderRosterView();
+        } else if (state.activeTab === 'employees') {
+          bodyContent = renderEmployeeInfoView();
+        } else {
+          bodyContent = renderTipsView(data);
+        }
+
+        var navHtml = NAV_TABS.map(function (tab) {
+          var isActive = state.activeTab === tab.key;
+          return (
+            '<button type="button" data-action="' +
+            tab.action +
+            '" class="px-3.5 py-1.5 rounded-lg text-sm font-medium uppercase transition-all ' +
+            (isActive
+              ? 'bg-[#f05e1b] text-black shadow-sm'
+              : 'text-slate-600 dark:text-slate-400') +
+            '">' +
+            escapeHtml(tab.label) +
+            '</button>'
+          );
+        }).join('');
+
+        var modeBtnLabel = state.darkMode
+          ? '<span class="text-rose-400">☀</span><span class="hidden sm:inline">Light Mode</span>'
+          : '<span class="text-indigo-600">☾</span><span class="hidden sm:inline">Dark Mode</span>';
+
+        document.getElementById('app').innerHTML =
+          '<div class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">' +
+          '<header class="sticky top-0 z-20 border-b border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md">' +
+          '<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">' +
+          '<div class="flex items-center gap-6">' +
+          '<div><h1 class="text-base sm:text-lg font-semibold tracking-tight">HABIBI BAR &amp; GRILL</h1></div>' +
+          '<nav class="period-switcher flex items-center gap-1 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 p-1 rounded-xl">' +
+          navHtml +
+          '</nav></div>' +
+          '<button type="button" data-action="toggle-theme" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">' +
+          modeBtnLabel +
+          '</button></div></header>' +
+          '<main class="wrap max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">' +
+          bodyContent +
+          '</main>' +
+          renderConfirmModal(data) +
+          '</div>';
+
+        bindEvents(data);
+      }
+
+      function syncEmployeeSummaryView(data) {
+        var empBuilt = buildEmployeeSummaryPageData(
+          data.employeesSummaryList,
+          state.employeeSearch,
+          state.empSummaryLimit,
+          state.empSummaryPage
+        );
+        state.empSummaryPage = empBuilt.page;
+
+        var tbody = document.getElementById('employee-summary-tbody');
+        if (tbody) tbody.innerHTML = empBuilt.html;
+
+        var countEl = document.getElementById('employee-summary-count-label');
+        if (countEl) {
+          countEl.textContent = empBuilt.count + ' employee' + (empBuilt.count === 1 ? '' : 's');
+        }
+
+        var pagEl = document.getElementById('employee-summary-pagination');
+        if (pagEl) {
+          pagEl.outerHTML = renderEmployeeSummaryPaginationHtml(empBuilt);
+          bindEvents(data);
+        }
+      }
+
+      function syncRosterTableView(data) {
+        var statsEl = document.getElementById('roster-header-stats');
+        if (statsEl) statsEl.outerHTML = renderRosterHeaderStatsHtml(state.roster);
+
+        var tbody = document.getElementById('roster-tbody');
+        if (tbody) tbody.innerHTML = buildRosterTableHtml();
+
+        bindEvents(data);
+      }
+
+      function addRosterMember() {
+        var availableNames = getAvailableEmployeeNamesForRoster(state.rosterNameInput, null);
+        var selectedName = String(state.rosterNameInput || '').trim();
+        if (!selectedName || availableNames.indexOf(selectedName) === -1) {
+          setRosterFeedbackWithTimeout(
+            'error',
+            availableNames.length === 0
+              ? 'No available employees left to add to the roster.'
+              : 'Select an Employee.',
+            2000
+          );
+          render();
+          return;
+        }
+
+        if (!isValidRosterRole(state.rosterRoleInput)) {
+          setRosterFeedbackWithTimeout('error', 'Select a Position', 2000);
+          render();
+          return;
+        }
+
+        var position = normalizeRosterRole(state.rosterRoleInput);
+        var matched = extractEmployeeInfoForName(selectedName);
+        var todayIso = getTodayIsoDate();
+
+        state.roster.unshift({
+          id: 'roster_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          position: position,
+          name: selectedName,
+          phoneNumber: matched.phoneNumber,
+          bankNumber: matched.bankNumber,
+          citizenId: matched.citizenId,
+          hireDate: matched.hireDate || todayIso,
+          promotionDate: todayIso,
+          timeZone: matched.timeZone,
+        });
+
+        state.rosterNameInput = '';
+        state.rosterRoleInput = '';
+        setRosterFeedbackWithTimeout('success', 'Added ' + selectedName + '.', 2000);
+        persistState();
+        render();
+      }
+
+      function saveRosterPositionChange() {
+        var empSelectEl = document.getElementById('edit-roster-position-employee-select');
+        var posSelectEl = document.getElementById('edit-roster-position-role-select');
+        var targetId = empSelectEl ? empSelectEl.value : state.editRosterPositionMemberId;
+        var nextPosition = normalizeRosterRole(
+          posSelectEl ? posSelectEl.value : state.editRosterPositionValue
+        );
+
+        var updatedName = '';
+        state.roster = state.roster.map(function (m) {
+          if (m.id !== targetId) return m;
+          updatedName = m.name;
+          return Object.assign({}, m, { position: nextPosition });
+        });
+
+        resetModalState();
+        if (updatedName) {
+          setRosterFeedbackWithTimeout('success', 'Updated ' + updatedName + '.', 2000);
+        }
+        persistState();
+        render();
+      }
+
+      function updateRosterDateField(memberId, fieldName, rawDateVal, data) {
+        if (!memberId || (fieldName !== 'hireDate' && fieldName !== 'promotionDate')) return;
+        var isoVal = toIsoDateString(rawDateVal);
+        state.roster = state.roster.map(function (m) {
+          if (m.id !== memberId) return m;
+          var updated = Object.assign({}, m);
+          updated[fieldName] = isoVal;
+          return updated;
+        });
+        persistState();
+        syncRosterTableView(data);
+      }
+
+      function syncEmployeeInfoTableView(data) {
+        var infoBuilt = buildEmployeeInfoPageData(
+          state.employeeFormHeaders,
+          state.employeeFormRows,
+          state.employeeInfoSearch,
+          state.employeeInfoLimit,
+          state.employeeInfoPage
+        );
+        state.employeeInfoPage = infoBuilt.page;
+
+        var tbody = document.getElementById('employee-info-tbody');
+        if (tbody) tbody.innerHTML = infoBuilt.tbodyHtml;
+
+        var pagEl = document.getElementById('employee-info-pagination');
+        if (pagEl) {
+          pagEl.outerHTML = renderEmployeeInfoPaginationHtml(infoBuilt);
+          bindEvents(data);
+        }
+      }
+
+      function syncBankRecordsView(data) {
+        var recBuilt = buildBankRecordsPageData(
+          data.periodFilteredRecords,
+          state.recordsSearch,
+          state.recordsLimit,
+          state.recordsPage
+        );
+        state.recordsPage = recBuilt.page;
+
+        var tbody = document.getElementById('bank-records-tbody');
+        if (tbody) tbody.innerHTML = recBuilt.html;
+
+        var pagEl = document.getElementById('bank-records-pagination');
+        if (pagEl) {
+          pagEl.outerHTML = renderBankRecordsPaginationHtml(recBuilt);
+          bindEvents(data);
+        }
+      }
+
+      function applyManualPage(inputId, buildFn, pageKey, syncFn, data) {
+        var input = document.getElementById(inputId);
+        var info = buildFn();
+        var rawVal = input ? input.value : state[pageKey];
+        state[pageKey] = sanitizePageNumber(rawVal, info.totalPages);
+        persistState();
+        syncFn(data);
+      }
+
+      function applyEmployeeFormCsv(csvText, sourceLabel) {
+        var parsed = normalizeEmployeeFormCsv(csvText);
+        if (parsed.error || parsed.rows.length === 0) {
+          state.employeeInfoStatus = {
+            type: 'error',
+            message: parsed.error || 'No response rows found in CSV.',
+          };
+          render();
+          return;
+        }
+        state.employeeFormHeaders = parsed.headers;
+        state.employeeFormRows = parsed.rows;
+        state.employeeFormLastSync = new Date().toLocaleString();
+        state.employeeInfoPage = 1;
+        state.employeeInfoStatus = {
+          type: 'success',
+          message:
+            'Synced ' +
+            parsed.rows.length +
+            ' response' +
+            (parsed.rows.length === 1 ? '' : 's') +
+            (sourceLabel ? ' (' + sourceLabel + ')' : '') +
+            '.',
+        };
+        persistState();
+        render();
+      }
+
+      function syncGoogleFormResponses(isBackground) {
+        var rawUrl = String(state.employeeFormUrl || '').trim();
+        if (!rawUrl) {
+          if (!isBackground) {
+            state.employeeInfoStatus = {
+              type: 'error',
+              message: 'Please enter a published Google Sheets responses CSV URL first.',
+            };
+            render();
+          }
+          return;
+        }
+
+        if (!/^https?:\/\//i.test(rawUrl)) {
+          if (!isBackground) {
+            state.employeeInfoStatus = {
+              type: 'error',
+              message: 'URL must start with http:// or https://.',
+            };
+            render();
+          }
+          return;
+        }
+
+        var cacheBustedUrl =
+          rawUrl + (rawUrl.indexOf('?') !== -1 ? '&' : '?') + '_t=' + Date.now();
+
+        if (!isBackground) {
+          state.employeeInfoSyncing = true;
+          render();
+        }
+
+        fetch(cacheBustedUrl, { cache: 'no-store' })
+          .then(function (resp) {
+            if (!resp.ok) {
+              throw new Error('HTTP ' + resp.status);
+            }
+            return resp.text();
+          })
+          .then(function (csvText) {
+            state.employeeInfoSyncing = false;
+            applyEmployeeFormCsv(csvText, 'Google Form');
+          })
+          .catch(function () {
+            state.employeeInfoSyncing = false;
+            if (!isBackground) {
+              state.employeeInfoStatus = {
+                type: 'error',
+                message:
+                  'Could not fetch CSV. Ensure the Google Sheet tab is published to the web as CSV, or paste the CSV below.',
+              };
+              render();
+            }
+          });
+      }
+
+      function configureAutoSyncTimer() {
+        if (autoSyncTimer) {
+          clearInterval(autoSyncTimer);
+          autoSyncTimer = null;
+        }
+        if (state.employeeFormAutoSync && String(state.employeeFormUrl || '').trim()) {
+          autoSyncTimer = setInterval(function () {
+            syncGoogleFormResponses(true);
+          }, 60000);
+        }
+      }
+
+      function settleTipRow(row, nowStr) {
+        delete state.owedOverrides[row.personKey];
+        delete state.owedOverrides[row.person];
+        state.tipSettlements[row.personKey] = {
+          settledBaseline: row.fromRecords,
+          lastProcessedAt: nowStr,
+        };
+      }
+
+      function bindSelectChange(id, handler) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('change', handler);
+      }
+
+      function bindEvents(data) {
+        bindSelectChange('top-sellers-year-select', function (e) {
+          state.topSellersYear = parseInt(e.target.value, 10) || new Date().getFullYear();
+          persistState();
+          render();
+        });
+
+        bindSelectChange('top-sellers-month-select', function (e) {
+          state.topSellersMonth = parseInt(e.target.value, 10) || 1;
+          persistState();
+          render();
+        });
+
+        bindSelectChange('emp-summary-year-select', function (e) {
+          state.empSummaryYear = parseInt(e.target.value, 10) || new Date().getFullYear();
+          state.empSummaryPage = 1;
+          persistState();
+          render();
+        });
+
+        bindSelectChange('emp-summary-month-select', function (e) {
+          state.empSummaryMonth = parseInt(e.target.value, 10) || 1;
+          state.empSummaryPage = 1;
+          persistState();
+          render();
+        });
+
+        bindSelectChange('employee-summary-limit-select', function (e) {
+          state.empSummaryLimit = sanitizeRecordLimit(e.target.value);
+          state.empSummaryPage = 1;
+          persistState();
+          syncEmployeeSummaryView(data);
+        });
+
+        var empSearchInput = document.getElementById('employee-search-input');
+        if (empSearchInput) {
+          empSearchInput.addEventListener('input', function (e) {
+            state.employeeSearch = e.target.value;
+            state.empSummaryPage = 1;
+            syncEmployeeSummaryView(data);
+          });
+        }
+
+        var empPageInput = document.getElementById('employee-summary-page-input');
+        if (empPageInput) {
+          empPageInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              applyManualPage(
+                'employee-summary-page-input',
+                function () {
+                  return buildEmployeeSummaryPageData(
+                    data.employeesSummaryList,
+                    state.employeeSearch,
+                    state.empSummaryLimit,
+                    state.empSummaryPage
+                  );
+                },
+                'empSummaryPage',
+                syncEmployeeSummaryView,
+                data
+              );
+            }
+          });
+        }
+
+        var rosterAddForm = document.getElementById('roster-add-form');
+        bindSelectChange('roster-name-select', function (e) {
+          state.rosterNameInput = e.target.value;
+        });
+        bindSelectChange('roster-role-select', function (e) {
+          var val = String(e.target.value || '').trim();
+          state.rosterRoleInput = val ? normalizeRosterRole(val) : '';
+        });
+        if (rosterAddForm) {
+          rosterAddForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            addRosterMember();
+          });
+        }
+
+        var editRosterPosEmpSelect = document.getElementById('edit-roster-position-employee-select');
+        var editRosterPosRoleSelect = document.getElementById('edit-roster-position-role-select');
+        if (editRosterPosEmpSelect) {
+          editRosterPosEmpSelect.focus();
+          editRosterPosEmpSelect.addEventListener('change', function (e) {
+            var nextId = e.target.value;
+            state.editRosterPositionMemberId = nextId;
+            var foundEmp = state.roster.find(function (m) { return m.id === nextId; });
+            if (foundEmp) {
+              state.editRosterPositionValue = normalizeRosterRole(foundEmp.position);
+              if (editRosterPosRoleSelect) {
+                editRosterPosRoleSelect.value = state.editRosterPositionValue;
+              }
+            }
+          });
+        }
+        if (editRosterPosRoleSelect) {
+          editRosterPosRoleSelect.addEventListener('change', function (e) {
+            state.editRosterPositionValue = normalizeRosterRole(e.target.value);
+          });
+        }
+
+        var removeRosterEmployeeSelect = document.getElementById('remove-roster-employee-select');
+        if (removeRosterEmployeeSelect) {
+          removeRosterEmployeeSelect.focus();
+          removeRosterEmployeeSelect.addEventListener('change', function (e) {
+            state.removeRosterSelectedId = e.target.value;
+          });
+        }
+
+        document.querySelectorAll('[data-roster-date-field]').forEach(function (dateEl) {
+          dateEl.addEventListener('change', function (e) {
+            var memberId = e.target.getAttribute('data-id');
+            var fieldName = e.target.getAttribute('data-roster-date-field');
+            updateRosterDateField(memberId, fieldName, e.target.value, data);
+          });
+        });
+
+        var empFormLinkForm = document.getElementById('employee-form-link-form');
+        var empCsvUrlInput = document.getElementById('employee-form-csv-url');
+        var empAutoSyncCheckbox = document.getElementById('employee-form-autosync-toggle');
+        var empCsvPasteTextarea = document.getElementById('employee-info-csv-paste');
+        var empInfoSearchInput = document.getElementById('employee-info-search-input');
+        var empInfoPageInput = document.getElementById('employee-info-page-input');
+
+        if (empCsvUrlInput) {
+          empCsvUrlInput.addEventListener('input', function (e) {
+            state.employeeFormUrl = e.target.value;
+            persistState();
+            configureAutoSyncTimer();
+          });
+        }
+        if (empAutoSyncCheckbox) {
+          empAutoSyncCheckbox.addEventListener('change', function (e) {
+            state.employeeFormAutoSync = Boolean(e.target.checked);
+            persistState();
+            configureAutoSyncTimer();
+          });
+        }
+        if (empFormLinkForm) {
+          empFormLinkForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            persistState();
+            syncGoogleFormResponses(false);
+          });
+        }
+        if (empCsvPasteTextarea) {
+          empCsvPasteTextarea.addEventListener('input', function (e) {
+            state.employeeInfoCsvPaste = e.target.value;
+          });
+        }
+        if (empInfoSearchInput) {
+          empInfoSearchInput.addEventListener('input', function (e) {
+            state.employeeInfoSearch = e.target.value;
+            state.employeeInfoPage = 1;
+            syncEmployeeInfoTableView(data);
+          });
+        }
+        bindSelectChange('employee-info-limit-select', function (e) {
+          state.employeeInfoLimit = sanitizeRecordLimit(e.target.value);
+          state.employeeInfoPage = 1;
+          persistState();
+          syncEmployeeInfoTableView(data);
+        });
+        if (empInfoPageInput) {
+          empInfoPageInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              applyManualPage(
+                'employee-info-page-input',
+                function () {
+                  return buildEmployeeInfoPageData(
+                    state.employeeFormHeaders,
+                    state.employeeFormRows,
+                    state.employeeInfoSearch,
+                    state.employeeInfoLimit,
+                    state.employeeInfoPage
+                  );
+                },
+                'employeeInfoPage',
+                syncEmployeeInfoTableView,
+                data
+              );
+            }
+          });
+        }
+
+        bindSelectChange('records-filter-year-select', function (e) {
+          state.recordsFilterYear = parseInt(e.target.value, 10) || new Date().getFullYear();
+          state.recordsPage = 1;
+          persistState();
+          render();
+        });
+
+        bindSelectChange('records-filter-month-select', function (e) {
+          state.recordsFilterMonth = parseInt(e.target.value, 10) || 1;
+          state.recordsPage = 1;
+          persistState();
+          render();
+        });
+
+        var recordsSearchInput = document.getElementById('bank-records-search-input');
+        if (recordsSearchInput) {
+          recordsSearchInput.addEventListener('input', function (e) {
+            state.recordsSearch = e.target.value;
+            state.recordsPage = 1;
+            syncBankRecordsView(data);
+          });
+        }
+
+        bindSelectChange('bank-records-limit-select', function (e) {
+          state.recordsLimit = sanitizeRecordLimit(e.target.value);
+          state.recordsPage = 1;
+          persistState();
+          syncBankRecordsView(data);
+        });
+
+        var recPageInput = document.getElementById('bank-records-page-input');
+        if (recPageInput) {
+          recPageInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              applyManualPage(
+                'bank-records-page-input',
+                function () {
+                  return buildBankRecordsPageData(
+                    data.periodFilteredRecords,
+                    state.recordsSearch,
+                    state.recordsLimit,
+                    state.recordsPage
+                  );
+                },
+                'recordsPage',
+                syncBankRecordsView,
+                data
+              );
+            }
+          });
+        }
+
+        var form = document.getElementById('csv-import-form');
+        var textarea = document.getElementById('csv-textarea');
+        if (textarea) {
+          textarea.addEventListener('input', function (e) {
+            state.csvText = e.target.value;
+          });
+        }
+        if (form) {
+          form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            importCsv();
+          });
+        }
+
+        var editInput = document.getElementById('edit-amount-input');
+        if (editInput) {
+          editInput.focus();
+          editInput.addEventListener('input', function (e) {
+            state.editAmountValue = e.target.value;
+          });
+          editInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && state.editingId) saveEdit(state.editingId);
+            if (e.key === 'Escape') {
+              state.editingId = null;
+              render();
+            }
+          });
+        }
+
+        var editOwedInput = document.getElementById('edit-owed-input');
+        if (editOwedInput) {
+          editOwedInput.focus();
+          editOwedInput.addEventListener('input', function (e) {
+            state.editOwedValue = e.target.value;
+          });
+          editOwedInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && state.editingOwedPerson) saveOwedEdit(state.editingOwedPerson);
+            if (e.key === 'Escape') {
+              state.editingOwedPerson = null;
+              render();
+            }
+          });
+        }
+
+        var modalBackdrop = document.getElementById('confirm-modal-backdrop');
+        if (modalBackdrop) {
+          modalBackdrop.addEventListener('click', function (e) {
+            if (e.target === modalBackdrop) {
+              resetModalState();
+              render();
+            }
+          });
+        }
+
+        document.querySelectorAll('[data-action]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            var action = el.getAttribute('data-action');
+            var id = el.getAttribute('data-id');
+            var person = el.getAttribute('data-person');
+            var rawYear = el.getAttribute('data-year');
+            var rawMonth = el.getAttribute('data-month');
+            var yearVal = parseInt(rawYear, 10);
+            var monthVal = parseInt(rawMonth, 10);
+
+            if (action === 'toggle-theme') {
+              state.darkMode = !state.darkMode;
+              persistState();
+              render();
+            } else if (action.indexOf('tab-') === 0) {
+              state.activeTab = action.slice(4);
+              render();
+            } else if (action === 'open-edit-roster-position-picker') {
+              if (Array.isArray(state.roster) && state.roster.length > 0) {
+                var sortedForEditPos = getSortedRosterList();
+                resetModalState();
+                state.showEditRosterPositionPicker = true;
+                state.editRosterPositionMemberId = sortedForEditPos[0].id;
+                state.editRosterPositionValue = normalizeRosterRole(sortedForEditPos[0].position);
+                render();
+              }
+            } else if (action === 'confirm-edit-roster-position') {
+              saveRosterPositionChange();
+            } else if (action === 'open-remove-roster-picker') {
+              if (Array.isArray(state.roster) && state.roster.length > 0) {
+                var sortedForPicker = getSortedRosterList();
+                resetModalState();
+                state.showRemoveRosterPicker = true;
+                state.removeRosterSelectedId = sortedForPicker[0].id;
+                render();
+              }
+            } else if (action === 'confirm-remove-selected-roster-member') {
+              var selectEl = document.getElementById('remove-roster-employee-select');
+              var chosenId = selectEl ? selectEl.value : state.removeRosterSelectedId;
+              resetModalState();
+              if (chosenId) {
+                var removedPicked = state.roster.find(function (m) { return m.id === chosenId; });
+                state.roster = state.roster.filter(function (m) { return m.id !== chosenId; });
+                if (removedPicked && !state.rosterNameInput) {
+                  state.rosterNameInput = removedPicked.name;
+                }
+                if (removedPicked) {
+                  setRosterFeedbackWithTimeout('success', 'Removed ' + removedPicked.name + '.', 2000);
+                }
+                persistState();
+              }
+              render();
+            } else if (action === 'confirm-delete-roster-member') {
+              var deleteRosterId = state.pendingDeleteRosterId;
+              resetModalState();
+              if (deleteRosterId) {
+                var removedMember = state.roster.find(function (m) { return m.id === deleteRosterId; });
+                state.roster = state.roster.filter(function (m) { return m.id !== deleteRosterId; });
+                if (removedMember && !state.rosterNameInput) {
+                  state.rosterNameInput = removedMember.name;
+                }
+                persistState();
+              }
+              render();
+            } else if (action === 'empinfo-apply-pasted-csv') {
+              applyEmployeeFormCsv(state.employeeInfoCsvPaste, 'Pasted CSV');
+            } else if (action === 'empinfo-clear-responses') {
+              state.employeeFormHeaders = [];
+              state.employeeFormRows = [];
+              state.employeeFormLastSync = null;
+              state.employeeInfoPage = 1;
+              state.employeeInfoStatus = {
+                type: 'success',
+                message: 'Cleared synced form responses.',
+              };
+              persistState();
+              render();
+            } else if (action === 'empinfo-go-page') {
+              applyManualPage(
+                'employee-info-page-input',
+                function () {
+                  return buildEmployeeInfoPageData(
+                    state.employeeFormHeaders,
+                    state.employeeFormRows,
+                    state.employeeInfoSearch,
+                    state.employeeInfoLimit,
+                    state.employeeInfoPage
+                  );
+                },
+                'employeeInfoPage',
+                syncEmployeeInfoTableView,
+                data
+              );
+            } else if (action === 'empinfo-prev-page') {
+              state.employeeInfoPage = Math.max(1, (parseInt(state.employeeInfoPage, 10) || 1) - 1);
+              persistState();
+              syncEmployeeInfoTableView(data);
+            } else if (action === 'empinfo-next-page') {
+              var infoData = buildEmployeeInfoPageData(
+                state.employeeFormHeaders,
+                state.employeeFormRows,
+                state.employeeInfoSearch,
+                state.employeeInfoLimit,
+                state.employeeInfoPage
+              );
+              state.employeeInfoPage = Math.min(infoData.totalPages, infoData.page + 1);
+              persistState();
+              syncEmployeeInfoTableView(data);
+            } else if (action === 'set-monthly-year') {
+              if (rawYear === 'all') {
+                state.monthlyAllYears = true;
+              } else if (Number.isFinite(yearVal)) {
+                state.monthlyAllYears = false;
+                state.monthlyYear = yearVal;
+              }
+              persistState();
+              render();
+            } else if (action === 'set-monthly-month') {
+              if (rawMonth === 'all') {
+                state.monthlyAllMonths = true;
+              } else if (Number.isFinite(monthVal)) {
+                state.monthlyAllMonths = false;
+                state.monthlyMonth = monthVal;
+              }
+              persistState();
+              render();
+            } else if (action === 'top-mode-monthly' || action === 'top-mode-yearly' || action === 'top-mode-all') {
+              state.topSellersMode = action.replace('top-mode-', '');
+              persistState();
+              render();
+            } else if (action === 'emp-mode-monthly' || action === 'emp-mode-yearly' || action === 'emp-mode-all') {
+              state.empSummaryMode = action.replace('emp-mode-', '');
+              state.empSummaryPage = 1;
+              persistState();
+              render();
+            } else if (action === 'emp-go-page') {
+              applyManualPage(
+                'employee-summary-page-input',
+                function () {
+                  return buildEmployeeSummaryPageData(
+                    data.employeesSummaryList,
+                    state.employeeSearch,
+                    state.empSummaryLimit,
+                    state.empSummaryPage
+                  );
+                },
+                'empSummaryPage',
+                syncEmployeeSummaryView,
+                data
+              );
+            } else if (action === 'emp-prev-page') {
+              state.empSummaryPage = Math.max(1, (parseInt(state.empSummaryPage, 10) || 1) - 1);
+              persistState();
+              syncEmployeeSummaryView(data);
+            } else if (action === 'emp-next-page') {
+              var empInfo = buildEmployeeSummaryPageData(
+                data.employeesSummaryList,
+                state.employeeSearch,
+                state.empSummaryLimit,
+                state.empSummaryPage
+              );
+              state.empSummaryPage = Math.min(empInfo.totalPages, empInfo.page + 1);
+              persistState();
+              syncEmployeeSummaryView(data);
+            } else if (action === 'rec-mode-monthly' || action === 'rec-mode-yearly' || action === 'rec-mode-all') {
+              state.recordsFilterMode = action.replace('rec-mode-', '');
+              state.recordsPage = 1;
+              persistState();
+              render();
+            } else if (action === 'rec-type-all' || action === 'rec-type-Deposit' || action === 'rec-type-Withdraw') {
+              state.recordsTypeFilter = action.replace('rec-type-', '');
+              state.recordsPage = 1;
+              persistState();
+              render();
+            } else if (action === 'rec-go-page') {
+              applyManualPage(
+                'bank-records-page-input',
+                function () {
+                  return buildBankRecordsPageData(
+                    data.periodFilteredRecords,
+                    state.recordsSearch,
+                    state.recordsLimit,
+                    state.recordsPage
+                  );
+                },
+                'recordsPage',
+                syncBankRecordsView,
+                data
+              );
+            } else if (action === 'rec-prev-page') {
+              state.recordsPage = Math.max(1, (parseInt(state.recordsPage, 10) || 1) - 1);
+              persistState();
+              syncBankRecordsView(data);
+            } else if (action === 'rec-next-page') {
+              var recInfo = buildBankRecordsPageData(
+                data.periodFilteredRecords,
+                state.recordsSearch,
+                state.recordsLimit,
+                state.recordsPage
+              );
+              state.recordsPage = Math.min(recInfo.totalPages, recInfo.page + 1);
+              persistState();
+              syncBankRecordsView(data);
+            } else if (action === 'request-clear-records') {
+              resetModalState();
+              state.confirmClearRecords = true;
+              render();
+            } else if (action === 'confirm-clear-records') {
+              state.records = [];
+              state.owedOverrides = {};
+              state.tipSettlements = {};
+              state.recordsPage = 1;
+              state.empSummaryPage = 1;
+              state.editingId = null;
+              state.editAmountValue = '';
+              state.importReport = null;
+              resetModalState();
+              persistState();
+              render();
+            } else if (action === 'cancel-confirm-modal') {
+              resetModalState();
+              render();
+            } else if (action === 'start-edit') {
+              var found = state.records.find(function (r) { return r.id === id; });
+              if (found) {
+                state.editingId = id;
+                state.editAmountValue = String(found.amount);
+                render();
+              }
+            } else if (action === 'save-edit') {
+              saveEdit(id);
+            } else if (action === 'cancel-edit') {
+              state.editingId = null;
+              render();
+            } else if (action === 'request-delete-row') {
+              resetModalState();
+              state.pendingDeleteId = id;
+              render();
+            } else if (action === 'confirm-delete-row') {
+              var deleteId = state.pendingDeleteId;
+              resetModalState();
+              if (deleteId) {
+                state.records = state.records.filter(function (r) { return r.id !== deleteId; });
+                persistState();
+                if (state.editingId === deleteId) state.editingId = null;
+              }
+              render();
+            } else if (action === 'start-owed-edit') {
+              var oRow = data.tipsLedger.find(function (item) { return item.personKey === person; });
+              if (oRow) {
+                state.editingOwedPerson = person;
+                state.editOwedValue = String(oRow.owed);
+                render();
+              }
+            } else if (action === 'save-owed') {
+              saveOwedEdit(person);
+            } else if (action === 'cancel-owed') {
+              state.editingOwedPerson = null;
+              render();
+            } else if (action === 'process-person') {
+              var row = data.tipsLedger.find(function (item) { return item.personKey === person; });
+              if (row && row.owed > 0) {
+                settleTipRow(row, new Date().toLocaleString());
+                persistState();
+                render();
+              }
+            } else if (action === 'process-all') {
+              var nowLabel = new Date().toLocaleString();
+              data.tipsLedger.forEach(function (row) {
+                if (row.owed > 0) {
+                  settleTipRow(row, nowLabel);
+                }
+              });
+              persistState();
+              render();
+            }
+          });
+        });
+      }
+
+      function saveEdit(id) {
+        var parsed = parseNum(state.editAmountValue);
+        if (parsed === null || parsed < 0) return;
+        state.records = state.records.map(function (r) {
+          if (r.id !== id) return r;
+          var updatedAmt = Number(parsed.toFixed(2));
+          var oldAmt = Number(r.amount) || 0;
+          var normalizedType = normalizeTxType(r.type);
+          var isDeposit = normalizedType === 'Deposit';
+          var delta = (isDeposit ? updatedAmt : -updatedAmt) - (isDeposit ? oldAmt : -oldAmt);
+          var nextCsvBal =
+            typeof r.csvNewBalance === 'number' && Number.isFinite(r.csvNewBalance)
+              ? Number((r.csvNewBalance + delta).toFixed(2))
+              : r.csvNewBalance;
+          return Object.assign({}, r, {
+            type: normalizedType,
+            amount: updatedAmt,
+            csvNewBalance: nextCsvBal,
+          });
+        });
+        persistState();
+        state.editingId = null;
+        state.editAmountValue = '';
+        render();
+      }
+
+      function saveOwedEdit(personKey) {
+        var parsed = parseNum(state.editOwedValue);
+        if (parsed === null || parsed < 0) return;
+        state.owedOverrides[personKey] = Number(parsed.toFixed(2));
+        persistState();
+        state.editingOwedPerson = null;
+        state.editOwedValue = '';
+        render();
+      }
+
+      function importCsv() {
+        var existingIds = {};
+        var existingSigs = {};
+        state.records.forEach(function (r) {
+          var idKey = String(r.id).trim().toLowerCase();
+          existingIds[idKey] = true;
+          var normalizedType = normalizeTxType(r.type);
+          var sig =
+            idKey +
+            '|' +
+            String(r.timestamp).toLowerCase() +
+            '|' +
+            normalizedType.toLowerCase() +
+            '|' +
+            (Number(r.amount) || 0).toFixed(2);
+          existingSigs[sig] = true;
+        });
+
+        var result = parseRecordsFromCsvText(state.csvText, existingIds, existingSigs);
+
+        if (result.added.length > 0) {
+          state.records = state.records.concat(normalizeStoredRecords(result.added));
+          persistState();
+          state.csvText = '';
+        }
+
+        state.importReport = {
+          added: result.added.length,
+          skipped: result.skipped,
+          errors: result.errors,
+        };
+        render();
+      }
+
+      configureAutoSyncTimer();
+      render();
+      if (String(state.employeeFormUrl || '').trim()) {
+        syncGoogleFormResponses(state.employeeFormRows.length > 0);
+      }
+    })();
+  </script>
+</body>
+</html>
