@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Modern Financial &amp; Tips Dashboard</title>
+  <title>HABIBI BAR & GRILL LEDGER</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Ubuntu:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" rel="stylesheet" />
@@ -68,6 +68,13 @@
     html.dark .table-outer {
       border-color: rgba(203, 213, 225, 0.16);
     }
+    html.dark .card:hover,
+    html.dark .table-outer:hover,
+    html.dark .period-switcher:hover,
+    html.dark .app-select:hover,
+    html.dark .app-select:focus {
+      border-color: #f05e1b;
+    }
     html.dark .section-shadow {
       box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.08),
@@ -81,7 +88,9 @@
     table { width: 100%; border-collapse: collapse; }
     th, td { padding: 10px 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
     th { text-align: left; font-size: 12px; opacity: 0.75; }
-    tbody#roster-tbody td { border-bottom: none; }
+    tbody#roster-tbody td {
+      border-bottom: none;
+    }
     tbody#roster-tbody tr.role-divider > td {
       border-top: 1px solid rgba(148, 163, 184, 0.35);
     }
@@ -153,39 +162,6 @@
         { key: 'employees', action: 'tab-employees', label: 'EMPLOYEE INFO' },
       ];
 
-      var PERSISTED_KEYS = [
-        'darkMode',
-        'monthlyYear',
-        'monthlyMonth',
-        'monthlyAllMonths',
-        'monthlyAllYears',
-        'topSellersMode',
-        'topSellersYear',
-        'topSellersMonth',
-        'empSummaryMode',
-        'empSummaryYear',
-        'empSummaryMonth',
-        'empSummaryLimit',
-        'empSummaryPage',
-        'recordsFilterMode',
-        'recordsFilterYear',
-        'recordsFilterMonth',
-        'recordsTypeFilter',
-        'recordsLimit',
-        'recordsPage',
-        'records',
-        'roster',
-        'owedOverrides',
-        'tipSettlements',
-        'employeeFormUrl',
-        'employeeFormAutoSync',
-        'employeeFormHeaders',
-        'employeeFormRows',
-        'employeeFormLastSync',
-        'employeeInfoLimit',
-        'employeeInfoPage',
-      ];
-
       function normalizeTxType(rawType) {
         var lowerType = String(rawType || '').trim().toLowerCase();
         if (lowerType.charAt(0) === 'w' || lowerType.indexOf('debit') !== -1) {
@@ -210,22 +186,22 @@
         return cleaned ? cleaned.toLowerCase() : '';
       }
 
-      function resolveRosterRole(rawRole) {
+      function normalizeRosterRole(rawRole) {
         var trimmed = String(rawRole || '').trim().toLowerCase();
-        if (!trimmed) return null;
+        if (!trimmed) return 'Employee';
         if (ROLE_ALIASES[trimmed]) return ROLE_ALIASES[trimmed];
         var match = ROSTER_ROLES.find(function (r) {
           return r.toLowerCase() === trimmed;
         });
-        return match || null;
-      }
-
-      function normalizeRosterRole(rawRole) {
-        return resolveRosterRole(rawRole) || 'Employee';
+        return match || 'Employee';
       }
 
       function isValidRosterRole(rawRole) {
-        return resolveRosterRole(rawRole) !== null;
+        var trimmed = String(rawRole || '').trim().toLowerCase();
+        if (!trimmed) return false;
+        return Boolean(ROLE_ALIASES[trimmed]) || ROSTER_ROLES.some(function (r) {
+          return r.toLowerCase() === trimmed;
+        });
       }
 
       function getRoleGroupKey(role) {
@@ -254,57 +230,34 @@
         return formatLocalIsoDate(new Date());
       }
 
-      function parseDateParts(rawDate) {
-        if (!rawDate) return null;
+      function toIsoDateString(rawDate) {
+        if (!rawDate) return '';
         var s = String(rawDate).trim();
-        if (!s) return null;
+        if (!s) return '';
 
         var isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
         if (isoMatch) {
-          return {
-            year: parseInt(isoMatch[1], 10),
-            month: Math.min(12, Math.max(1, parseInt(isoMatch[2], 10))),
-            day: Math.min(31, Math.max(1, parseInt(isoMatch[3], 10))),
-          };
+          var y = isoMatch[1];
+          var m = String(Math.min(12, Math.max(1, parseInt(isoMatch[2], 10)))).padStart(2, '0');
+          var d = String(Math.min(31, Math.max(1, parseInt(isoMatch[3], 10)))).padStart(2, '0');
+          return y + '-' + m + '-' + d;
         }
 
         var usMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
         if (usMatch) {
           var yrRaw = parseInt(usMatch[3], 10);
           var yr = yrRaw < 100 ? (yrRaw >= 70 ? 1900 + yrRaw : 2000 + yrRaw) : yrRaw;
-          return {
-            year: yr,
-            month: Math.min(12, Math.max(1, parseInt(usMatch[1], 10))),
-            day: Math.min(31, Math.max(1, parseInt(usMatch[2], 10))),
-          };
+          var mo = String(Math.min(12, Math.max(1, parseInt(usMatch[1], 10)))).padStart(2, '0');
+          var dy = String(Math.min(31, Math.max(1, parseInt(usMatch[2], 10)))).padStart(2, '0');
+          return yr + '-' + mo + '-' + dy;
         }
 
         var parsed = new Date(s);
         if (!Number.isNaN(parsed.getTime())) {
-          return {
-            year: parsed.getFullYear(),
-            month: parsed.getMonth() + 1,
-            day: parsed.getDate(),
-          };
+          return formatLocalIsoDate(parsed);
         }
 
-        return null;
-      }
-
-      function toIsoDateString(rawDate) {
-        var parts = parseDateParts(rawDate);
-        if (!parts) return '';
-        return (
-          String(parts.year).padStart(4, '0') +
-          '-' +
-          String(parts.month).padStart(2, '0') +
-          '-' +
-          String(parts.day).padStart(2, '0')
-        );
-      }
-
-      function extractYearMonth(timestampStr) {
-        return parseDateParts(timestampStr) || { year: 2026, month: 12, day: 1 };
+        return '';
       }
 
       function computeDaysSinceDate(isoDateStr) {
@@ -345,7 +298,8 @@
 
         var matchedRow = null;
         for (var i = 0; i < dataRows.length; i++) {
-          var cells = dataRows[i] && Array.isArray(dataRows[i].cells) ? dataRows[i].cells : [];
+          var row = dataRows[i];
+          var cells = row && Array.isArray(row.cells) ? row.cells : [];
           var col3Val = String(cells[2] || '').trim().toLowerCase();
           if (col3Val && col3Val === targetKey) {
             matchedRow = cells;
@@ -443,12 +397,7 @@
         for (var i = 0; i < line.length; i++) {
           var ch = line.charAt(i);
           if (ch === '"') {
-            if (inQuotes && line.charAt(i + 1) === '"') {
-              current += '"';
-              i += 1;
-            } else {
-              inQuotes = !inQuotes;
-            }
+            inQuotes = !inQuotes;
           } else if (ch === ',' && !inQuotes) {
             result.push(current.trim());
             current = '';
@@ -469,13 +418,8 @@
         for (var i = 0; i < text.length; i++) {
           var ch = text.charAt(i);
           if (ch === '"') {
-            if (inQuotes && text.charAt(i + 1) === '"') {
-              current += '""';
-              i += 1;
-            } else {
-              inQuotes = !inQuotes;
-              current += ch;
-            }
+            inQuotes = !inQuotes;
+            current += ch;
           } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
             if (ch === '\r' && text.charAt(i + 1) === '\n') {
               i += 1;
@@ -496,17 +440,33 @@
         return Number.isFinite(n) ? n : null;
       }
 
-      function buildTxSignature(id, timestamp, normalizedType, amount) {
-        var idKey = String(id || '').trim().toLowerCase();
-        return (
-          idKey +
-          '|' +
-          String(timestamp || '').toLowerCase() +
-          '|' +
-          String(normalizedType || '').toLowerCase() +
-          '|' +
-          (Number(amount) || 0).toFixed(2)
-        );
+      function extractYearMonth(timestampStr) {
+        var s = String(timestampStr || '').trim();
+        var isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+        if (isoMatch) {
+          return {
+            year: parseInt(isoMatch[1], 10),
+            month: Math.min(12, Math.max(1, parseInt(isoMatch[2], 10))),
+            day: Math.min(31, Math.max(1, parseInt(isoMatch[3], 10))),
+          };
+        }
+        var usMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+        if (usMatch) {
+          return {
+            year: parseInt(usMatch[3], 10),
+            month: Math.min(12, Math.max(1, parseInt(usMatch[1], 10))),
+            day: Math.min(31, Math.max(1, parseInt(usMatch[2], 10))),
+          };
+        }
+        var parsedDate = new Date(s);
+        if (!Number.isNaN(parsedDate.getTime())) {
+          return {
+            year: parsedDate.getFullYear(),
+            month: parsedDate.getMonth() + 1,
+            day: parsedDate.getDate(),
+          };
+        }
+        return { year: 2026, month: 12, day: 1 };
       }
 
       function parseRecordsFromCsvText(csvString, existingIds, existingSigs) {
@@ -517,7 +477,11 @@
 
         lines.forEach(function (line, idx) {
           var cols = parseCsvLine(line);
-          if (idx === 0 && cols[0] && cols[0].trim().toLowerCase() === 'transaction id') {
+          if (
+            idx === 0 &&
+            cols[0] &&
+            cols[0].trim().toLowerCase() === 'transaction id'
+          ) {
             return;
           }
 
@@ -541,7 +505,14 @@
           }
 
           var idKey = id.trim().toLowerCase();
-          var sig = buildTxSignature(idKey, timestamp, normalizedType, amount);
+          var sig =
+            idKey +
+            '|' +
+            String(timestamp).toLowerCase() +
+            '|' +
+            normalizedType.toLowerCase() +
+            '|' +
+            amount.toFixed(2);
 
           if (existingIds[idKey] || existingSigs[sig]) {
             skipped += 1;
@@ -611,7 +582,7 @@
           var cleanedName = String(item.name || '').trim();
           if (!cleanedName) return;
           var key = cleanedName.toLowerCase();
-          if (seenKeys[key]) return;
+          if (!key || seenKeys[key]) return;
           seenKeys[key] = true;
 
           var hireIso = toIsoDateString(item.hireDate || '');
@@ -776,7 +747,7 @@
             recordsTypeFilter: validTypes.indexOf(parsed.recordsTypeFilter) !== -1 ? parsed.recordsTypeFilter : 'all',
             recordsLimit: sanitizeRecordLimit(parsed.recordsLimit),
             recordsPage: sanitizePageNumber(parsed.recordsPage, Number.MAX_SAFE_INTEGER),
-            records: normalizeStoredRecords(parsed.records),
+            records: Array.isArray(parsed.records) ? normalizeStoredRecords(parsed.records) : [],
             roster: normalizeRosterList(parsed.roster),
             owedOverrides: normalizeOverridesMap(parsed.owedOverrides),
             tipSettlements: normalizeSettlementsMap(parsed.tipSettlements),
@@ -797,10 +768,31 @@
 
       var loaded = loadPersistedState();
 
-      var state = Object.assign({}, loaded, {
+      var state = {
+        darkMode: loaded.darkMode,
         activeTab: 'dashboard',
+        monthlyYear: loaded.monthlyYear,
+        monthlyMonth: loaded.monthlyMonth,
+        monthlyAllMonths: loaded.monthlyAllMonths,
+        monthlyAllYears: loaded.monthlyAllYears,
+        topSellersMode: loaded.topSellersMode,
+        topSellersYear: loaded.topSellersYear,
+        topSellersMonth: loaded.topSellersMonth,
+        empSummaryMode: loaded.empSummaryMode,
+        empSummaryYear: loaded.empSummaryYear,
+        empSummaryMonth: loaded.empSummaryMonth,
+        empSummaryLimit: loaded.empSummaryLimit,
+        empSummaryPage: loaded.empSummaryPage,
         employeeSearch: '',
+        recordsFilterMode: loaded.recordsFilterMode,
+        recordsFilterYear: loaded.recordsFilterYear,
+        recordsFilterMonth: loaded.recordsFilterMonth,
+        recordsTypeFilter: loaded.recordsTypeFilter,
+        recordsLimit: loaded.recordsLimit,
+        recordsPage: loaded.recordsPage,
         recordsSearch: '',
+        records: loaded.records,
+        roster: loaded.roster,
         rosterNameInput: '',
         rosterRoleInput: '',
         rosterFeedback: null,
@@ -816,17 +808,25 @@
         editAmountValue: '',
         pendingDeleteId: null,
         confirmClearRecords: false,
+        owedOverrides: loaded.owedOverrides,
+        tipSettlements: loaded.tipSettlements,
         editingOwedPerson: null,
         editOwedValue: '',
+        employeeFormUrl: loaded.employeeFormUrl,
+        employeeFormAutoSync: loaded.employeeFormAutoSync,
+        employeeFormHeaders: loaded.employeeFormHeaders,
+        employeeFormRows: loaded.employeeFormRows,
+        employeeFormLastSync: loaded.employeeFormLastSync,
         employeeInfoSearch: '',
+        employeeInfoLimit: loaded.employeeInfoLimit,
+        employeeInfoPage: loaded.employeeInfoPage,
         employeeInfoCsvPaste: '',
         employeeInfoStatus: null,
         employeeInfoSyncing: false,
-      });
+      };
 
       var autoSyncTimer = null;
       var rosterFeedbackTimer = null;
-      var rootListenersBound = false;
 
       function resetModalState() {
         state.showEditRosterPositionPicker = false;
@@ -859,11 +859,41 @@
         var storage = safeGetStorage();
         if (!storage) return;
         try {
-          var payload = {};
-          PERSISTED_KEYS.forEach(function (key) {
-            payload[key] = state[key];
-          });
-          storage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          storage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              darkMode: state.darkMode,
+              monthlyYear: state.monthlyYear,
+              monthlyMonth: state.monthlyMonth,
+              monthlyAllMonths: state.monthlyAllMonths,
+              monthlyAllYears: state.monthlyAllYears,
+              topSellersMode: state.topSellersMode,
+              topSellersYear: state.topSellersYear,
+              topSellersMonth: state.topSellersMonth,
+              empSummaryMode: state.empSummaryMode,
+              empSummaryYear: state.empSummaryYear,
+              empSummaryMonth: state.empSummaryMonth,
+              empSummaryLimit: state.empSummaryLimit,
+              empSummaryPage: state.empSummaryPage,
+              recordsFilterMode: state.recordsFilterMode,
+              recordsFilterYear: state.recordsFilterYear,
+              recordsFilterMonth: state.recordsFilterMonth,
+              recordsTypeFilter: state.recordsTypeFilter,
+              recordsLimit: state.recordsLimit,
+              recordsPage: state.recordsPage,
+              records: state.records,
+              roster: state.roster,
+              owedOverrides: state.owedOverrides,
+              tipSettlements: state.tipSettlements,
+              employeeFormUrl: state.employeeFormUrl,
+              employeeFormAutoSync: state.employeeFormAutoSync,
+              employeeFormHeaders: state.employeeFormHeaders,
+              employeeFormRows: state.employeeFormRows,
+              employeeFormLastSync: state.employeeFormLastSync,
+              employeeInfoLimit: state.employeeInfoLimit,
+              employeeInfoPage: state.employeeInfoPage,
+            })
+          );
         } catch (_) {}
       }
 
@@ -1006,9 +1036,11 @@
         var runningBalance = 0;
         var currentYear = new Date().getFullYear();
         var yearsSet = {};
-        [currentYear, 2026, 2025, 2024, 2023].forEach(function (yr) {
-          yearsSet[yr] = true;
-        });
+        yearsSet[currentYear] = true;
+        yearsSet[2026] = true;
+        yearsSet[2025] = true;
+        yearsSet[2024] = true;
+        yearsSet[2023] = true;
 
         var recordsWithBalance = state.records.map(function (rec) {
           var amt = Number(rec.amount) || 0;
@@ -1112,41 +1144,63 @@
           }
         }
 
-        function sortBySalesThenName(a, b) {
-          if (b.totalSaleAmount !== a.totalSaleAmount) return b.totalSaleAmount - a.totalSaleAmount;
-          return a.name.localeCompare(b.name);
-        }
-
         var top5Sellers = Object.keys(topSellersMap)
           .map(function (k) { return topSellersMap[k]; })
           .filter(function (item) { return item.totalSaleCount > 0; })
-          .sort(sortBySalesThenName)
+          .sort(function (a, b) {
+            if (b.totalSaleAmount !== a.totalSaleAmount) return b.totalSaleAmount - a.totalSaleAmount;
+            return a.name.localeCompare(b.name);
+          })
           .slice(0, 5);
 
         var employeesSummaryList = Object.keys(empSummaryMap)
           .map(function (k) { return empSummaryMap[k]; })
-          .sort(sortBySalesThenName);
+          .sort(function (a, b) {
+            if (b.totalSaleAmount !== a.totalSaleAmount) return b.totalSaleAmount - a.totalSaleAmount;
+            return a.name.localeCompare(b.name);
+          });
 
         var nameMap = {};
         Object.keys(earnedByPerson).forEach(function (k) { nameMap[k] = true; });
         Object.keys(state.owedOverrides).forEach(function (k) {
-          if (k) {
-            nameMap[k] = true;
-            displayNameByKey[k] = displayNameByKey[k] || cleanPersonName(k);
+          var nk = normalizePersonKey(k);
+          if (nk) {
+            nameMap[nk] = true;
+            displayNameByKey[nk] = displayNameByKey[nk] || cleanPersonName(k);
           }
         });
+
+        function getOverrideForKey(key) {
+          if (Object.prototype.hasOwnProperty.call(state.owedOverrides, key)) {
+            return { has: true, val: state.owedOverrides[key] };
+          }
+          var foundKey = Object.keys(state.owedOverrides).find(function (k) {
+            return normalizePersonKey(k) === key;
+          });
+          return foundKey !== undefined
+            ? { has: true, val: state.owedOverrides[foundKey] }
+            : { has: false, val: 0 };
+        }
+
+        function getSettlementForKey(key) {
+          if (state.tipSettlements[key]) return state.tipSettlements[key];
+          var foundKey = Object.keys(state.tipSettlements).find(function (k) {
+            return normalizePersonKey(k) === key;
+          });
+          return foundKey ? state.tipSettlements[foundKey] : null;
+        }
 
         var tipsLedger = Object.keys(nameMap)
           .map(function (key) {
             var fromRecords = earnedByPerson[key] ? earnedByPerson[key].recordTipsTotal : 0;
-            var settlement = state.tipSettlements[key] || {
+            var settlement = getSettlementForKey(key) || {
               settledBaseline: 0,
               lastProcessedAt: null,
             };
             var computedOwed = Math.max(0, Number((fromRecords - settlement.settledBaseline).toFixed(2)));
-            var hasOverride = Object.prototype.hasOwnProperty.call(state.owedOverrides, key);
-            var owed = hasOverride
-              ? Math.max(0, Number(state.owedOverrides[key]) || 0)
+            var overrideInfo = getOverrideForKey(key);
+            var owed = overrideInfo.has
+              ? Math.max(0, Number(overrideInfo.val) || 0)
               : computedOwed;
 
             return {
@@ -1379,11 +1433,21 @@
       function renderEmployeeStatsRowHtml(emp) {
         return (
           '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">' +
-          '<td class="py-3 px-4 font-semibold">' + escapeHtml(emp.name) + '</td>' +
-          '<td class="py-3 px-4 text-center font-normal">' + escapeHtml(formatCurrency(emp.totalSaleAmount)) + '</td>' +
-          '<td class="py-3 px-4 text-center font-normal">' + escapeHtml(formatCurrency(emp.totalTips)) + '</td>' +
-          '<td class="py-3 px-4 text-center font-normal">' + emp.totalSaleCount + '</td>' +
-          '<td class="py-3 px-4 text-center font-normal">' + emp.deliveriesMade + '</td>' +
+          '<td class="py-3 px-4 font-semibold">' +
+          escapeHtml(emp.name) +
+          '</td>' +
+          '<td class="py-3 px-4 text-center font-normal">' +
+          escapeHtml(formatCurrency(emp.totalSaleAmount)) +
+          '</td>' +
+          '<td class="py-3 px-4 text-center font-normal">' +
+          escapeHtml(formatCurrency(emp.totalTips)) +
+          '</td>' +
+          '<td class="py-3 px-4 text-center font-normal">' +
+          emp.totalSaleCount +
+          '</td>' +
+          '<td class="py-3 px-4 text-center font-normal">' +
+          emp.deliveriesMade +
+          '</td>' +
           '</tr>'
         );
       }
@@ -1395,38 +1459,35 @@
         return topSellersList.map(renderEmployeeStatsRowHtml).join('');
       }
 
-      function paginateItems(items, limitRaw, pageRaw) {
-        var limit = sanitizeRecordLimit(limitRaw);
-        var totalCount = items.length;
-        var totalPages = Math.max(1, Math.ceil(totalCount / limit));
-        var page = sanitizePageNumber(pageRaw, totalPages);
-        var startIdx = (page - 1) * limit;
-        return {
-          count: totalCount,
-          limit: limit,
-          page: page,
-          totalPages: totalPages,
-          slice: items.slice(startIdx, startIdx + limit),
-        };
-      }
-
       function buildEmployeeSummaryPageData(employeesList, searchRaw, limitRaw, pageRaw) {
         var searchTerm = String(searchRaw || '').trim().toLowerCase();
+        var limit = sanitizeRecordLimit(limitRaw);
         var filteredEmployees = employeesList.filter(function (emp) {
           if (!searchTerm) return true;
           return String(emp.name || '').toLowerCase().indexOf(searchTerm) !== -1;
         });
 
-        var paged = paginateItems(filteredEmployees, limitRaw, pageRaw);
-        var rowsHtml = paged.slice.length === 0
+        var totalCount = filteredEmployees.length;
+        var totalPages = Math.max(1, Math.ceil(totalCount / limit));
+        var currentPage = sanitizePageNumber(pageRaw, totalPages);
+        var startIdx = (currentPage - 1) * limit;
+        var pageRows = filteredEmployees.slice(startIdx, startIdx + limit);
+
+        var rowsHtml = pageRows.length === 0
           ? '<tr><td colspan="5" class="py-8 text-center text-slate-500 dark:text-slate-400">' +
             (searchTerm
               ? 'No employees match "' + escapeHtml(searchRaw) + '".'
               : 'No employee sales or deliveries found.') +
             '</td></tr>'
-          : paged.slice.map(renderEmployeeStatsRowHtml).join('');
+          : pageRows.map(renderEmployeeStatsRowHtml).join('');
 
-        return Object.assign({}, paged, { html: rowsHtml });
+        return {
+          count: totalCount,
+          limit: limit,
+          page: currentPage,
+          totalPages: totalPages,
+          html: rowsHtml,
+        };
       }
 
       function renderEmployeeSummaryPaginationHtml(empBuilt) {
@@ -1513,15 +1574,33 @@
             var displayTz = normalizeRegionTimeZone(member.timeZone) || (toIsoDateString(member.timeZone) ? '' : member.timeZone);
 
             return (
-              '<tr class="' + trClass + '">' +
-              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' + escapeHtml(normalizedRole) + '</td>' +
-              '<td class="py-3 px-3 text-center text-xs font-normal whitespace-nowrap">' + escapeHtml(member.name) + '</td>' +
-              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' + escapeHtml(member.phoneNumber || '—') + '</td>' +
-              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' + escapeHtml(member.bankNumber || '—') + '</td>' +
-              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' + escapeHtml(member.citizenId || '—') + '</td>' +
-              '<td class="py-2.5 px-3 text-center whitespace-nowrap">' + renderDateAndDaysCell(member, 'hireDate', member.hireDate) + '</td>' +
-              '<td class="py-2.5 px-3 text-center whitespace-nowrap">' + renderDateAndDaysCell(member, 'promotionDate', member.promotionDate) + '</td>' +
-              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' + escapeHtml(displayTz || '—') + '</td>' +
+              '<tr class="' +
+              trClass +
+              '">' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' +
+              escapeHtml(normalizedRole) +
+              '</td>' +
+              '<td class="py-3 px-3 text-center text-xs font-normal whitespace-nowrap">' +
+              escapeHtml(member.name) +
+              '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' +
+              escapeHtml(member.phoneNumber || '—') +
+              '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' +
+              escapeHtml(member.bankNumber || '—') +
+              '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' +
+              escapeHtml(member.citizenId || '—') +
+              '</td>' +
+              '<td class="py-2.5 px-3 text-center whitespace-nowrap">' +
+              renderDateAndDaysCell(member, 'hireDate', member.hireDate) +
+              '</td>' +
+              '<td class="py-2.5 px-3 text-center whitespace-nowrap">' +
+              renderDateAndDaysCell(member, 'promotionDate', member.promotionDate) +
+              '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' +
+              escapeHtml(displayTz || '—') +
+              '</td>' +
               '</tr>'
             );
           })
@@ -1536,8 +1615,9 @@
           : '';
         state.rosterNameInput = selectedName;
 
-        var resolvedRole = resolveRosterRole(state.rosterRoleInput);
-        var selectedRole = resolvedRole || '';
+        var selectedRole = isValidRosterRole(state.rosterRoleInput)
+          ? normalizeRosterRole(state.rosterRoleInput)
+          : '';
         state.rosterRoleInput = selectedRole;
 
         var nameOptionsHtml =
@@ -1626,6 +1706,7 @@
           : ['Timestamp', 'Employee Name', 'Role', 'Phone', 'Email'];
         var visibleHeaders = rawHeaders.slice(1);
         var searchTerm = String(searchRaw || '').trim().toLowerCase();
+        var limit = sanitizeRecordLimit(limitRaw);
 
         var filtered = (Array.isArray(rows) ? rows : []).filter(function (row) {
           if (!searchTerm) return true;
@@ -1635,7 +1716,11 @@
           return haystack.indexOf(searchTerm) !== -1;
         });
 
-        var paged = paginateItems(filtered, limitRaw, pageRaw);
+        var totalCount = filtered.length;
+        var totalPages = Math.max(1, Math.ceil(totalCount / limit));
+        var currentPage = sanitizePageNumber(pageRaw, totalPages);
+        var startIdx = (currentPage - 1) * limit;
+        var pageRows = filtered.slice(startIdx, startIdx + limit);
 
         var theadHtml =
           '<tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">' +
@@ -1653,7 +1738,7 @@
           '</tr>';
 
         var tbodyHtml = '';
-        if (paged.slice.length === 0) {
+        if (pageRows.length === 0) {
           tbodyHtml =
             '<tr><td colspan="' +
             Math.max(1, visibleHeaders.length) +
@@ -1665,7 +1750,7 @@
                 : 'No Google Form responses loaded yet. Click Sync Now above or paste CSV rows below.') +
             '</td></tr>';
         } else {
-          tbodyHtml = paged.slice
+          tbodyHtml = pageRows
             .map(function (row) {
               var visibleCells = (row && Array.isArray(row.cells) ? row.cells : []).slice(1);
               var cellsHtml = visibleHeaders
@@ -1686,10 +1771,14 @@
             .join('');
         }
 
-        return Object.assign({}, paged, {
+        return {
+          count: totalCount,
+          limit: limit,
+          page: currentPage,
+          totalPages: totalPages,
           theadHtml: theadHtml,
           tbodyHtml: tbodyHtml,
-        });
+        };
       }
 
       function renderEmployeeInfoPaginationHtml(infoBuilt) {
@@ -1707,6 +1796,7 @@
 
       function buildBankRecordsPageData(recordsList, searchRaw, limitRaw, pageRaw) {
         var searchTerm = String(searchRaw || '').trim().toLowerCase();
+        var limit = sanitizeRecordLimit(limitRaw);
 
         var matched = recordsList.filter(function (rec) {
           if (!searchTerm) return true;
@@ -1723,10 +1813,14 @@
           return haystack.indexOf(searchTerm) !== -1;
         });
 
-        var paged = paginateItems(matched, limitRaw, pageRaw);
+        var totalMatched = matched.length;
+        var totalPages = Math.max(1, Math.ceil(totalMatched / limit));
+        var currentPage = sanitizePageNumber(pageRaw, totalPages);
+        var startIdx = (currentPage - 1) * limit;
+        var visibleRows = matched.slice(startIdx, startIdx + limit);
 
         var rowsHtml = '';
-        if (paged.slice.length === 0) {
+        if (visibleRows.length === 0) {
           rowsHtml =
             '<tr><td colspan="7" class="py-10 text-center text-slate-500 dark:text-slate-400">' +
             (searchTerm
@@ -1734,7 +1828,7 @@
               : 'No bank records available for this filter. Paste a CSV above to import transactions.') +
             '</td></tr>';
         } else {
-          rowsHtml = paged.slice
+          rowsHtml = visibleRows
             .map(function (rec) {
               var displayType = normalizeTxType(rec.type).toUpperCase();
               var isEditing = state.editingId === rec.id;
@@ -1766,24 +1860,34 @@
 
               return (
                 '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">' +
-                '<td class="py-3 px-4 text-xs font-normal whitespace-nowrap">' + escapeHtml(rec.id) + '</td>' +
-                '<td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">' + escapeHtml(rec.timestamp) + '</td>' +
+                '<td class="py-3 px-4 text-xs font-normal whitespace-nowrap">' +
+                escapeHtml(rec.id) +
+                '</td>' +
+                '<td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">' +
+                escapeHtml(rec.timestamp) +
+                '</td>' +
                 '<td class="py-3 px-4 whitespace-nowrap"><span class="inline-flex items-center uppercase px-2.5 py-0.5 rounded-full text-xs font-medium ' +
                 badgeClass +
                 '">' +
                 escapeHtml(displayType) +
                 '</span></td>' +
-                '<td class="py-3 px-4 text-right whitespace-nowrap">' + amountCell + '</td>' +
+                '<td class="py-3 px-4 text-right whitespace-nowrap">' +
+                amountCell +
+                '</td>' +
                 '<td class="py-3 px-4 max-w-md"><div class="text-slate-800 dark:text-slate-200">' +
                 escapeHtml(rec.description) +
                 '</div>' +
                 tagsHtml +
                 '</td>' +
-                '<td class="py-3 px-4 text-right font-normal whitespace-nowrap">' + escapeHtml(formatCurrency(rec.newBalance)) + '</td>' +
+                '<td class="py-3 px-4 text-right font-normal whitespace-nowrap">' +
+                escapeHtml(formatCurrency(rec.newBalance)) +
+                '</td>' +
                 '<td class="py-3 px-4 text-right whitespace-nowrap"><div class="inline-flex items-center gap-2">' +
-                '<button type="button" data-action="start-edit" data-id="' + escapeHtml(rec.id) +
+                '<button type="button" data-action="start-edit" data-id="' +
+                escapeHtml(rec.id) +
                 '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">EDIT</button>' +
-                '<button type="button" data-action="request-delete-row" data-id="' + escapeHtml(rec.id) +
+                '<button type="button" data-action="request-delete-row" data-id="' +
+                escapeHtml(rec.id) +
                 '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-500/10">DELETE</button>' +
                 '</div></td>' +
                 '</tr>'
@@ -1793,10 +1897,10 @@
         }
 
         return {
-          totalMatched: paged.count,
-          limit: paged.limit,
-          page: paged.page,
-          totalPages: paged.totalPages,
+          totalMatched: totalMatched,
+          limit: limit,
+          page: currentPage,
+          totalPages: totalPages,
           html: rowsHtml,
         };
       }
@@ -2111,9 +2215,13 @@
           var editEmpOptionsHtml = sortedForEdit
             .map(function (m) {
               return (
-                '<option value="' + escapeHtml(m.id) + '"' +
+                '<option value="' +
+                escapeHtml(m.id) +
+                '"' +
                 (validEditMember && m.id === validEditMember.id ? ' selected' : '') +
-                '>' + escapeHtml(m.name) + '</option>'
+                '>' +
+                escapeHtml(m.name) +
+                '</option>'
               );
             })
             .join('');
@@ -2124,9 +2232,13 @@
           var posOptionsHtml = ROSTER_ROLES
             .map(function (r) {
               return (
-                '<option value="' + escapeHtml(r) + '"' +
+                '<option value="' +
+                escapeHtml(r) +
+                '"' +
                 (r === activePos ? ' selected' : '') +
-                '>' + escapeHtml(r) + '</option>'
+                '>' +
+                escapeHtml(r) +
+                '</option>'
               );
             })
             .join('');
@@ -2165,9 +2277,13 @@
           var pickerOptionsHtml = sortedRoster
             .map(function (m) {
               return (
-                '<option value="' + escapeHtml(m.id) + '"' +
+                '<option value="' +
+                escapeHtml(m.id) +
+                '"' +
                 (m.id === selectedRemoveId ? ' selected' : '') +
-                '>' + escapeHtml(m.name) + '</option>'
+                '>' +
+                escapeHtml(m.name) +
+                '</option>'
               );
             })
             .join('');
@@ -2193,24 +2309,37 @@
         var confirmLabel = 'Confirm';
 
         if (state.pendingDeleteRosterId) {
-          var targetRoster = state.roster.find(function (m) { return m.id === state.pendingDeleteRosterId; });
+          var targetRoster = state.roster.find(function (m) {
+            return m.id === state.pendingDeleteRosterId;
+          });
           modalTitle = 'Remove Roster Member?';
           modalMessage = targetRoster
-            ? 'Are you sure you want to remove "' + targetRoster.name + '" (' + normalizeRosterRole(targetRoster.position) + ') from the roster?'
+            ? 'Are you sure you want to remove "' +
+              targetRoster.name +
+              '" (' +
+              normalizeRosterRole(targetRoster.position) +
+              ') from the roster?'
             : 'Are you sure you want to remove this member from the roster?';
           confirmAction = 'confirm-delete-roster-member';
           confirmLabel = 'Remove Member';
         } else if (state.pendingDeleteId) {
-          var targetRec = data.recordsWithBalance.find(function (r) { return r.id === state.pendingDeleteId; });
+          var targetRec = data.recordsWithBalance.find(function (r) {
+            return r.id === state.pendingDeleteId;
+          });
           modalTitle = 'Delete Bank Record?';
           modalMessage = targetRec
-            ? 'Are you sure you want to delete transaction "' + targetRec.id + '" (' + formatCurrency(targetRec.amount) + ')?'
+            ? 'Are you sure you want to delete transaction "' +
+              targetRec.id +
+              '" (' +
+              formatCurrency(targetRec.amount) +
+              ')?'
             : 'Are you sure you want to delete this bank record?';
           confirmAction = 'confirm-delete-row';
           confirmLabel = 'Delete Record';
         } else if (state.confirmClearRecords) {
           modalTitle = 'Clear All Records?';
-          modalMessage = 'Are you sure you want to clear all bank records and related tip balances? This cannot be undone.';
+          modalMessage =
+            'Are you sure you want to clear all bank records and related tip balances? This cannot be undone.';
           confirmAction = 'confirm-clear-records';
           confirmLabel = 'Clear Records';
         }
@@ -2342,11 +2471,21 @@
 
                 return (
                   '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">' +
-                  '<td class="py-3.5 px-5 font-semibold">' + escapeHtml(row.person) + '</td>' +
-                  '<td class="py-3.5 px-5 text-right font-normal text-slate-600 dark:text-slate-300">' + row.transactionCount + '</td>' +
-                  '<td class="py-3.5 px-5 text-right font-normal text-slate-600 dark:text-slate-300">' + escapeHtml(formatCurrency(row.fromRecords)) + '</td>' +
-                  '<td class="py-3.5 px-5 text-right">' + owedCell + '</td>' +
-                  '<td class="py-3.5 px-5 text-xs text-slate-500 dark:text-slate-400">' + escapeHtml(row.lastProcessedAt || 'Never') + '</td>' +
+                  '<td class="py-3.5 px-5 font-semibold">' +
+                  escapeHtml(row.person) +
+                  '</td>' +
+                  '<td class="py-3.5 px-5 text-right font-normal text-slate-600 dark:text-slate-300">' +
+                  row.transactionCount +
+                  '</td>' +
+                  '<td class="py-3.5 px-5 text-right font-normal text-slate-600 dark:text-slate-300">' +
+                  escapeHtml(formatCurrency(row.fromRecords)) +
+                  '</td>' +
+                  '<td class="py-3.5 px-5 text-right">' +
+                  owedCell +
+                  '</td>' +
+                  '<td class="py-3.5 px-5 text-xs text-slate-500 dark:text-slate-400">' +
+                  escapeHtml(row.lastProcessedAt || 'Never') +
+                  '</td>' +
                   '<td class="py-3.5 px-5 text-right"><button type="button" data-action="process-person" data-person="' +
                   escapeHtml(row.personKey) +
                   '" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors">Process Payout</button></td>' +
@@ -2435,16 +2574,10 @@
           renderConfirmModal(data) +
           '</div>';
 
-        bindViewEvents();
+        bindEvents(data);
       }
 
-      function replaceElementHtml(elId, newHtml) {
-        var el = document.getElementById(elId);
-        if (el) el.outerHTML = newHtml;
-      }
-
-      function syncEmployeeSummaryView() {
-        var data = computeData();
+      function syncEmployeeSummaryView(data) {
         var empBuilt = buildEmployeeSummaryPageData(
           data.employeesSummaryList,
           state.employeeSearch,
@@ -2461,22 +2594,21 @@
           countEl.textContent = empBuilt.count + ' employee' + (empBuilt.count === 1 ? '' : 's');
         }
 
-        replaceElementHtml('employee-summary-pagination', renderEmployeeSummaryPaginationHtml(empBuilt));
-        bindPaginationInput('employee-summary-page-input', function () {
-          return buildEmployeeSummaryPageData(
-            computeData().employeesSummaryList,
-            state.employeeSearch,
-            state.empSummaryLimit,
-            state.empSummaryPage
-          );
-        }, 'empSummaryPage', syncEmployeeSummaryView);
+        var pagEl = document.getElementById('employee-summary-pagination');
+        if (pagEl) {
+          pagEl.outerHTML = renderEmployeeSummaryPaginationHtml(empBuilt);
+          bindEvents(data);
+        }
       }
 
-      function syncRosterTableView() {
-        replaceElementHtml('roster-header-stats', renderRosterHeaderStatsHtml(state.roster));
+      function syncRosterTableView(data) {
+        var statsEl = document.getElementById('roster-header-stats');
+        if (statsEl) statsEl.outerHTML = renderRosterHeaderStatsHtml(state.roster);
+
         var tbody = document.getElementById('roster-tbody');
         if (tbody) tbody.innerHTML = buildRosterTableHtml();
-        bindRosterDateInputs();
+
+        bindEvents(data);
       }
 
       function addRosterMember() {
@@ -2494,19 +2626,19 @@
           return;
         }
 
-        var resolvedRole = resolveRosterRole(state.rosterRoleInput);
-        if (!resolvedRole) {
+        if (!isValidRosterRole(state.rosterRoleInput)) {
           setRosterFeedbackWithTimeout('error', 'Select a Position', 2000);
           render();
           return;
         }
 
+        var position = normalizeRosterRole(state.rosterRoleInput);
         var matched = extractEmployeeInfoForName(selectedName);
         var todayIso = getTodayIsoDate();
 
         state.roster.unshift({
           id: 'roster_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-          position: resolvedRole,
+          position: position,
           name: selectedName,
           phoneNumber: matched.phoneNumber,
           bankNumber: matched.bankNumber,
@@ -2546,7 +2678,7 @@
         render();
       }
 
-      function updateRosterDateField(memberId, fieldName, rawDateVal) {
+      function updateRosterDateField(memberId, fieldName, rawDateVal, data) {
         if (!memberId || (fieldName !== 'hireDate' && fieldName !== 'promotionDate')) return;
         var isoVal = toIsoDateString(rawDateVal);
         state.roster = state.roster.map(function (m) {
@@ -2556,10 +2688,10 @@
           return updated;
         });
         persistState();
-        syncRosterTableView();
+        syncRosterTableView(data);
       }
 
-      function syncEmployeeInfoTableView() {
+      function syncEmployeeInfoTableView(data) {
         var infoBuilt = buildEmployeeInfoPageData(
           state.employeeFormHeaders,
           state.employeeFormRows,
@@ -2572,20 +2704,14 @@
         var tbody = document.getElementById('employee-info-tbody');
         if (tbody) tbody.innerHTML = infoBuilt.tbodyHtml;
 
-        replaceElementHtml('employee-info-pagination', renderEmployeeInfoPaginationHtml(infoBuilt));
-        bindPaginationInput('employee-info-page-input', function () {
-          return buildEmployeeInfoPageData(
-            state.employeeFormHeaders,
-            state.employeeFormRows,
-            state.employeeInfoSearch,
-            state.employeeInfoLimit,
-            state.employeeInfoPage
-          );
-        }, 'employeeInfoPage', syncEmployeeInfoTableView);
+        var pagEl = document.getElementById('employee-info-pagination');
+        if (pagEl) {
+          pagEl.outerHTML = renderEmployeeInfoPaginationHtml(infoBuilt);
+          bindEvents(data);
+        }
       }
 
-      function syncBankRecordsView() {
-        var data = computeData();
+      function syncBankRecordsView(data) {
         var recBuilt = buildBankRecordsPageData(
           data.periodFilteredRecords,
           state.recordsSearch,
@@ -2597,53 +2723,20 @@
         var tbody = document.getElementById('bank-records-tbody');
         if (tbody) tbody.innerHTML = recBuilt.html;
 
-        replaceElementHtml('bank-records-pagination', renderBankRecordsPaginationHtml(recBuilt));
-        bindPaginationInput('bank-records-page-input', function () {
-          return buildBankRecordsPageData(
-            computeData().periodFilteredRecords,
-            state.recordsSearch,
-            state.recordsLimit,
-            state.recordsPage
-          );
-        }, 'recordsPage', syncBankRecordsView);
+        var pagEl = document.getElementById('bank-records-pagination');
+        if (pagEl) {
+          pagEl.outerHTML = renderBankRecordsPaginationHtml(recBuilt);
+          bindEvents(data);
+        }
       }
 
-      function stepPage(pageKey, delta, getTotalPagesFn, syncFn) {
-        var current = parseInt(state[pageKey], 10) || 1;
-        var totalPages = getTotalPagesFn();
-        state[pageKey] = Math.min(totalPages, Math.max(1, current + delta));
-        persistState();
-        syncFn();
-      }
-
-      function applyManualPage(inputId, buildFn, pageKey, syncFn) {
+      function applyManualPage(inputId, buildFn, pageKey, syncFn, data) {
         var input = document.getElementById(inputId);
         var info = buildFn();
         var rawVal = input ? input.value : state[pageKey];
         state[pageKey] = sanitizePageNumber(rawVal, info.totalPages);
         persistState();
-        syncFn();
-      }
-
-      function bindPaginationInput(inputId, buildFn, pageKey, syncFn) {
-        var pageInput = document.getElementById(inputId);
-        if (!pageInput) return;
-        pageInput.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            applyManualPage(inputId, buildFn, pageKey, syncFn);
-          }
-        });
-      }
-
-      function bindRosterDateInputs() {
-        document.querySelectorAll('[data-roster-date-field]').forEach(function (dateEl) {
-          dateEl.addEventListener('change', function (e) {
-            var memberId = e.target.getAttribute('data-id');
-            var fieldName = e.target.getAttribute('data-roster-date-field');
-            updateRosterDateField(memberId, fieldName, e.target.value);
-          });
-        });
+        syncFn(data);
       }
 
       function applyEmployeeFormCsv(csvText, sourceLabel) {
@@ -2708,7 +2801,9 @@
 
         fetch(cacheBustedUrl, { cache: 'no-store' })
           .then(function (resp) {
-            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            if (!resp.ok) {
+              throw new Error('HTTP ' + resp.status);
+            }
             return resp.text();
           })
           .then(function (csvText) {
@@ -2754,319 +2849,73 @@
         if (el) el.addEventListener('change', handler);
       }
 
-      function bindInput(id, handler) {
-        var el = document.getElementById(id);
-        if (el) el.addEventListener('input', handler);
-      }
-
-      function handleAction(action, id, person, rawYear, rawMonth) {
-        var yearVal = parseInt(rawYear, 10);
-        var monthVal = parseInt(rawMonth, 10);
-
-        if (action === 'toggle-theme') {
-          state.darkMode = !state.darkMode;
-          persistState();
-          render();
-        } else if (action.indexOf('tab-') === 0) {
-          state.activeTab = action.slice(4);
-          render();
-        } else if (action === 'open-edit-roster-position-picker') {
-          if (state.roster.length > 0) {
-            var sortedForEditPos = getSortedRosterList();
-            resetModalState();
-            state.showEditRosterPositionPicker = true;
-            state.editRosterPositionMemberId = sortedForEditPos[0].id;
-            state.editRosterPositionValue = normalizeRosterRole(sortedForEditPos[0].position);
-            render();
-          }
-        } else if (action === 'confirm-edit-roster-position') {
-          saveRosterPositionChange();
-        } else if (action === 'open-remove-roster-picker') {
-          if (state.roster.length > 0) {
-            var sortedForPicker = getSortedRosterList();
-            resetModalState();
-            state.showRemoveRosterPicker = true;
-            state.removeRosterSelectedId = sortedForPicker[0].id;
-            render();
-          }
-        } else if (action === 'confirm-remove-selected-roster-member') {
-          var selectEl = document.getElementById('remove-roster-employee-select');
-          var chosenId = selectEl ? selectEl.value : state.removeRosterSelectedId;
-          resetModalState();
-          if (chosenId) {
-            var removedPicked = state.roster.find(function (m) { return m.id === chosenId; });
-            state.roster = state.roster.filter(function (m) { return m.id !== chosenId; });
-            if (removedPicked) {
-              if (!state.rosterNameInput) state.rosterNameInput = removedPicked.name;
-              setRosterFeedbackWithTimeout('success', 'Removed ' + removedPicked.name + '.', 2000);
-            }
-            persistState();
-          }
-          render();
-        } else if (action === 'confirm-delete-roster-member') {
-          var deleteRosterId = state.pendingDeleteRosterId;
-          resetModalState();
-          if (deleteRosterId) {
-            var removedMember = state.roster.find(function (m) { return m.id === deleteRosterId; });
-            state.roster = state.roster.filter(function (m) { return m.id !== deleteRosterId; });
-            if (removedMember && !state.rosterNameInput) {
-              state.rosterNameInput = removedMember.name;
-            }
-            persistState();
-          }
-          render();
-        } else if (action === 'empinfo-apply-pasted-csv') {
-          applyEmployeeFormCsv(state.employeeInfoCsvPaste, 'Pasted CSV');
-        } else if (action === 'empinfo-clear-responses') {
-          state.employeeFormHeaders = [];
-          state.employeeFormRows = [];
-          state.employeeFormLastSync = null;
-          state.employeeInfoPage = 1;
-          state.employeeInfoStatus = { type: 'success', message: 'Cleared synced form responses.' };
-          persistState();
-          render();
-        } else if (action === 'empinfo-go-page') {
-          applyManualPage('employee-info-page-input', function () {
-            return buildEmployeeInfoPageData(
-              state.employeeFormHeaders,
-              state.employeeFormRows,
-              state.employeeInfoSearch,
-              state.employeeInfoLimit,
-              state.employeeInfoPage
-            );
-          }, 'employeeInfoPage', syncEmployeeInfoTableView);
-        } else if (action === 'empinfo-prev-page') {
-          stepPage('employeeInfoPage', -1, function () { return 1; }, syncEmployeeInfoTableView);
-        } else if (action === 'empinfo-next-page') {
-          stepPage('employeeInfoPage', 1, function () {
-            return buildEmployeeInfoPageData(
-              state.employeeFormHeaders,
-              state.employeeFormRows,
-              state.employeeInfoSearch,
-              state.employeeInfoLimit,
-              state.employeeInfoPage
-            ).totalPages;
-          }, syncEmployeeInfoTableView);
-        } else if (action === 'set-monthly-year') {
-          if (rawYear === 'all') {
-            state.monthlyAllYears = true;
-          } else if (Number.isFinite(yearVal)) {
-            state.monthlyAllYears = false;
-            state.monthlyYear = yearVal;
-          }
-          persistState();
-          render();
-        } else if (action === 'set-monthly-month') {
-          if (rawMonth === 'all') {
-            state.monthlyAllMonths = true;
-          } else if (Number.isFinite(monthVal)) {
-            state.monthlyAllMonths = false;
-            state.monthlyMonth = monthVal;
-          }
-          persistState();
-          render();
-        } else if (action === 'top-mode-monthly' || action === 'top-mode-yearly' || action === 'top-mode-all') {
-          state.topSellersMode = action.replace('top-mode-', '');
-          persistState();
-          render();
-        } else if (action === 'emp-mode-monthly' || action === 'emp-mode-yearly' || action === 'emp-mode-all') {
-          state.empSummaryMode = action.replace('emp-mode-', '');
-          state.empSummaryPage = 1;
-          persistState();
-          render();
-        } else if (action === 'emp-go-page') {
-          applyManualPage('employee-summary-page-input', function () {
-            return buildEmployeeSummaryPageData(
-              computeData().employeesSummaryList,
-              state.employeeSearch,
-              state.empSummaryLimit,
-              state.empSummaryPage
-            );
-          }, 'empSummaryPage', syncEmployeeSummaryView);
-        } else if (action === 'emp-prev-page') {
-          stepPage('empSummaryPage', -1, function () { return 1; }, syncEmployeeSummaryView);
-        } else if (action === 'emp-next-page') {
-          stepPage('empSummaryPage', 1, function () {
-            return buildEmployeeSummaryPageData(
-              computeData().employeesSummaryList,
-              state.employeeSearch,
-              state.empSummaryLimit,
-              state.empSummaryPage
-            ).totalPages;
-          }, syncEmployeeSummaryView);
-        } else if (action === 'rec-mode-monthly' || action === 'rec-mode-yearly' || action === 'rec-mode-all') {
-          state.recordsFilterMode = action.replace('rec-mode-', '');
-          state.recordsPage = 1;
-          persistState();
-          render();
-        } else if (action === 'rec-type-all' || action === 'rec-type-Deposit' || action === 'rec-type-Withdraw') {
-          state.recordsTypeFilter = action.replace('rec-type-', '');
-          state.recordsPage = 1;
-          persistState();
-          render();
-        } else if (action === 'rec-go-page') {
-          applyManualPage('bank-records-page-input', function () {
-            return buildBankRecordsPageData(
-              computeData().periodFilteredRecords,
-              state.recordsSearch,
-              state.recordsLimit,
-              state.recordsPage
-            );
-          }, 'recordsPage', syncBankRecordsView);
-        } else if (action === 'rec-prev-page') {
-          stepPage('recordsPage', -1, function () { return 1; }, syncBankRecordsView);
-        } else if (action === 'rec-next-page') {
-          stepPage('recordsPage', 1, function () {
-            return buildBankRecordsPageData(
-              computeData().periodFilteredRecords,
-              state.recordsSearch,
-              state.recordsLimit,
-              state.recordsPage
-            ).totalPages;
-          }, syncBankRecordsView);
-        } else if (action === 'request-clear-records') {
-          resetModalState();
-          state.confirmClearRecords = true;
-          render();
-        } else if (action === 'confirm-clear-records') {
-          state.records = [];
-          state.owedOverrides = {};
-          state.tipSettlements = {};
-          state.recordsPage = 1;
-          state.empSummaryPage = 1;
-          state.editingId = null;
-          state.editAmountValue = '';
-          state.importReport = null;
-          resetModalState();
-          persistState();
-          render();
-        } else if (action === 'cancel-confirm-modal') {
-          resetModalState();
-          render();
-        } else if (action === 'start-edit') {
-          var found = state.records.find(function (r) { return r.id === id; });
-          if (found) {
-            state.editingId = id;
-            state.editAmountValue = String(found.amount);
-            render();
-          }
-        } else if (action === 'save-edit') {
-          saveEdit(id);
-        } else if (action === 'cancel-edit') {
-          state.editingId = null;
-          render();
-        } else if (action === 'request-delete-row') {
-          resetModalState();
-          state.pendingDeleteId = id;
-          render();
-        } else if (action === 'confirm-delete-row') {
-          var deleteId = state.pendingDeleteId;
-          resetModalState();
-          if (deleteId) {
-            state.records = state.records.filter(function (r) { return r.id !== deleteId; });
-            persistState();
-            if (state.editingId === deleteId) state.editingId = null;
-          }
-          render();
-        } else if (action === 'start-owed-edit') {
-          var ledger = computeData().tipsLedger;
-          var oRow = ledger.find(function (item) { return item.personKey === person; });
-          if (oRow) {
-            state.editingOwedPerson = person;
-            state.editOwedValue = String(oRow.owed);
-            render();
-          }
-        } else if (action === 'save-owed') {
-          saveOwedEdit(person);
-        } else if (action === 'cancel-owed') {
-          state.editingOwedPerson = null;
-          render();
-        } else if (action === 'process-person') {
-          var pLedger = computeData().tipsLedger;
-          var row = pLedger.find(function (item) { return item.personKey === person; });
-          if (row && row.owed > 0) {
-            settleTipRow(row, new Date().toLocaleString());
-            persistState();
-            render();
-          }
-        } else if (action === 'process-all') {
-          var allLedger = computeData().tipsLedger;
-          var nowLabel = new Date().toLocaleString();
-          allLedger.forEach(function (row) {
-            if (row.owed > 0) settleTipRow(row, nowLabel);
-          });
-          persistState();
-          render();
-        }
-      }
-
-      function bindRootDelegation() {
-        if (rootListenersBound) return;
-        rootListenersBound = true;
-
-        var appEl = document.getElementById('app');
-        appEl.addEventListener('click', function (e) {
-          var actionEl = e.target.closest('[data-action]');
-          if (actionEl) {
-            handleAction(
-              actionEl.getAttribute('data-action'),
-              actionEl.getAttribute('data-id'),
-              actionEl.getAttribute('data-person'),
-              actionEl.getAttribute('data-year'),
-              actionEl.getAttribute('data-month')
-            );
-            return;
-          }
-          if (e.target.id === 'confirm-modal-backdrop') {
-            resetModalState();
-            render();
-          }
-        });
-      }
-
-      function bindViewEvents() {
+      function bindEvents(data) {
         bindSelectChange('top-sellers-year-select', function (e) {
           state.topSellersYear = parseInt(e.target.value, 10) || new Date().getFullYear();
           persistState();
           render();
         });
+
         bindSelectChange('top-sellers-month-select', function (e) {
           state.topSellersMonth = parseInt(e.target.value, 10) || 1;
           persistState();
           render();
         });
+
         bindSelectChange('emp-summary-year-select', function (e) {
           state.empSummaryYear = parseInt(e.target.value, 10) || new Date().getFullYear();
           state.empSummaryPage = 1;
           persistState();
           render();
         });
+
         bindSelectChange('emp-summary-month-select', function (e) {
           state.empSummaryMonth = parseInt(e.target.value, 10) || 1;
           state.empSummaryPage = 1;
           persistState();
           render();
         });
+
         bindSelectChange('employee-summary-limit-select', function (e) {
           state.empSummaryLimit = sanitizeRecordLimit(e.target.value);
           state.empSummaryPage = 1;
           persistState();
-          syncEmployeeSummaryView();
+          syncEmployeeSummaryView(data);
         });
-        bindInput('employee-search-input', function (e) {
-          state.employeeSearch = e.target.value;
-          state.empSummaryPage = 1;
-          syncEmployeeSummaryView();
-        });
-        bindPaginationInput('employee-summary-page-input', function () {
-          return buildEmployeeSummaryPageData(
-            computeData().employeesSummaryList,
-            state.employeeSearch,
-            state.empSummaryLimit,
-            state.empSummaryPage
-          );
-        }, 'empSummaryPage', syncEmployeeSummaryView);
 
+        var empSearchInput = document.getElementById('employee-search-input');
+        if (empSearchInput) {
+          empSearchInput.addEventListener('input', function (e) {
+            state.employeeSearch = e.target.value;
+            state.empSummaryPage = 1;
+            syncEmployeeSummaryView(data);
+          });
+        }
+
+        var empPageInput = document.getElementById('employee-summary-page-input');
+        if (empPageInput) {
+          empPageInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              applyManualPage(
+                'employee-summary-page-input',
+                function () {
+                  return buildEmployeeSummaryPageData(
+                    data.employeesSummaryList,
+                    state.employeeSearch,
+                    state.empSummaryLimit,
+                    state.empSummaryPage
+                  );
+                },
+                'empSummaryPage',
+                syncEmployeeSummaryView,
+                data
+              );
+            }
+          });
+        }
+
+        var rosterAddForm = document.getElementById('roster-add-form');
         bindSelectChange('roster-name-select', function (e) {
           state.rosterNameInput = e.target.value;
         });
@@ -3074,7 +2923,6 @@
           var val = String(e.target.value || '').trim();
           state.rosterRoleInput = val ? normalizeRosterRole(val) : '';
         });
-        var rosterAddForm = document.getElementById('roster-add-form');
         if (rosterAddForm) {
           rosterAddForm.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -3092,7 +2940,9 @@
             var foundEmp = state.roster.find(function (m) { return m.id === nextId; });
             if (foundEmp) {
               state.editRosterPositionValue = normalizeRosterRole(foundEmp.position);
-              if (editRosterPosRoleSelect) editRosterPosRoleSelect.value = state.editRosterPositionValue;
+              if (editRosterPosRoleSelect) {
+                editRosterPosRoleSelect.value = state.editRosterPositionValue;
+              }
             }
           });
         }
@@ -3110,14 +2960,28 @@
           });
         }
 
-        bindRosterDateInputs();
-
-        bindInput('employee-form-csv-url', function (e) {
-          state.employeeFormUrl = e.target.value;
-          persistState();
-          configureAutoSyncTimer();
+        document.querySelectorAll('[data-roster-date-field]').forEach(function (dateEl) {
+          dateEl.addEventListener('change', function (e) {
+            var memberId = e.target.getAttribute('data-id');
+            var fieldName = e.target.getAttribute('data-roster-date-field');
+            updateRosterDateField(memberId, fieldName, e.target.value, data);
+          });
         });
+
+        var empFormLinkForm = document.getElementById('employee-form-link-form');
+        var empCsvUrlInput = document.getElementById('employee-form-csv-url');
         var empAutoSyncCheckbox = document.getElementById('employee-form-autosync-toggle');
+        var empCsvPasteTextarea = document.getElementById('employee-info-csv-paste');
+        var empInfoSearchInput = document.getElementById('employee-info-search-input');
+        var empInfoPageInput = document.getElementById('employee-info-page-input');
+
+        if (empCsvUrlInput) {
+          empCsvUrlInput.addEventListener('input', function (e) {
+            state.employeeFormUrl = e.target.value;
+            persistState();
+            configureAutoSyncTimer();
+          });
+        }
         if (empAutoSyncCheckbox) {
           empAutoSyncCheckbox.addEventListener('change', function (e) {
             state.employeeFormAutoSync = Boolean(e.target.checked);
@@ -3125,7 +2989,6 @@
             configureAutoSyncTimer();
           });
         }
-        var empFormLinkForm = document.getElementById('employee-form-link-form');
         if (empFormLinkForm) {
           empFormLinkForm.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -3133,29 +2996,46 @@
             syncGoogleFormResponses(false);
           });
         }
-        bindInput('employee-info-csv-paste', function (e) {
-          state.employeeInfoCsvPaste = e.target.value;
-        });
-        bindInput('employee-info-search-input', function (e) {
-          state.employeeInfoSearch = e.target.value;
-          state.employeeInfoPage = 1;
-          syncEmployeeInfoTableView();
-        });
+        if (empCsvPasteTextarea) {
+          empCsvPasteTextarea.addEventListener('input', function (e) {
+            state.employeeInfoCsvPaste = e.target.value;
+          });
+        }
+        if (empInfoSearchInput) {
+          empInfoSearchInput.addEventListener('input', function (e) {
+            state.employeeInfoSearch = e.target.value;
+            state.employeeInfoPage = 1;
+            syncEmployeeInfoTableView(data);
+          });
+        }
         bindSelectChange('employee-info-limit-select', function (e) {
           state.employeeInfoLimit = sanitizeRecordLimit(e.target.value);
           state.employeeInfoPage = 1;
           persistState();
-          syncEmployeeInfoTableView();
+          syncEmployeeInfoTableView(data);
         });
-        bindPaginationInput('employee-info-page-input', function () {
-          return buildEmployeeInfoPageData(
-            state.employeeFormHeaders,
-            state.employeeFormRows,
-            state.employeeInfoSearch,
-            state.employeeInfoLimit,
-            state.employeeInfoPage
-          );
-        }, 'employeeInfoPage', syncEmployeeInfoTableView);
+        if (empInfoPageInput) {
+          empInfoPageInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              applyManualPage(
+                'employee-info-page-input',
+                function () {
+                  return buildEmployeeInfoPageData(
+                    state.employeeFormHeaders,
+                    state.employeeFormRows,
+                    state.employeeInfoSearch,
+                    state.employeeInfoLimit,
+                    state.employeeInfoPage
+                  );
+                },
+                'employeeInfoPage',
+                syncEmployeeInfoTableView,
+                data
+              );
+            }
+          });
+        }
 
         bindSelectChange('records-filter-year-select', function (e) {
           state.recordsFilterYear = parseInt(e.target.value, 10) || new Date().getFullYear();
@@ -3163,38 +3043,62 @@
           persistState();
           render();
         });
+
         bindSelectChange('records-filter-month-select', function (e) {
           state.recordsFilterMonth = parseInt(e.target.value, 10) || 1;
           state.recordsPage = 1;
           persistState();
           render();
         });
-        bindInput('bank-records-search-input', function (e) {
-          state.recordsSearch = e.target.value;
-          state.recordsPage = 1;
-          syncBankRecordsView();
-        });
+
+        var recordsSearchInput = document.getElementById('bank-records-search-input');
+        if (recordsSearchInput) {
+          recordsSearchInput.addEventListener('input', function (e) {
+            state.recordsSearch = e.target.value;
+            state.recordsPage = 1;
+            syncBankRecordsView(data);
+          });
+        }
+
         bindSelectChange('bank-records-limit-select', function (e) {
           state.recordsLimit = sanitizeRecordLimit(e.target.value);
           state.recordsPage = 1;
           persistState();
-          syncBankRecordsView();
+          syncBankRecordsView(data);
         });
-        bindPaginationInput('bank-records-page-input', function () {
-          return buildBankRecordsPageData(
-            computeData().periodFilteredRecords,
-            state.recordsSearch,
-            state.recordsLimit,
-            state.recordsPage
-          );
-        }, 'recordsPage', syncBankRecordsView);
 
-        bindInput('csv-textarea', function (e) {
-          state.csvText = e.target.value;
-        });
-        var csvImportForm = document.getElementById('csv-import-form');
-        if (csvImportForm) {
-          csvImportForm.addEventListener('submit', function (e) {
+        var recPageInput = document.getElementById('bank-records-page-input');
+        if (recPageInput) {
+          recPageInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              applyManualPage(
+                'bank-records-page-input',
+                function () {
+                  return buildBankRecordsPageData(
+                    data.periodFilteredRecords,
+                    state.recordsSearch,
+                    state.recordsLimit,
+                    state.recordsPage
+                  );
+                },
+                'recordsPage',
+                syncBankRecordsView,
+                data
+              );
+            }
+          });
+        }
+
+        var form = document.getElementById('csv-import-form');
+        var textarea = document.getElementById('csv-textarea');
+        if (textarea) {
+          textarea.addEventListener('input', function (e) {
+            state.csvText = e.target.value;
+          });
+        }
+        if (form) {
+          form.addEventListener('submit', function (e) {
             e.preventDefault();
             importCsv();
           });
@@ -3203,7 +3107,9 @@
         var editInput = document.getElementById('edit-amount-input');
         if (editInput) {
           editInput.focus();
-          editInput.addEventListener('input', function (e) { state.editAmountValue = e.target.value; });
+          editInput.addEventListener('input', function (e) {
+            state.editAmountValue = e.target.value;
+          });
           editInput.addEventListener('keydown', function (e) {
             if (e.key === 'Enter' && state.editingId) saveEdit(state.editingId);
             if (e.key === 'Escape') {
@@ -3216,7 +3122,9 @@
         var editOwedInput = document.getElementById('edit-owed-input');
         if (editOwedInput) {
           editOwedInput.focus();
-          editOwedInput.addEventListener('input', function (e) { state.editOwedValue = e.target.value; });
+          editOwedInput.addEventListener('input', function (e) {
+            state.editOwedValue = e.target.value;
+          });
           editOwedInput.addEventListener('keydown', function (e) {
             if (e.key === 'Enter' && state.editingOwedPerson) saveOwedEdit(state.editingOwedPerson);
             if (e.key === 'Escape') {
@@ -3225,6 +3133,295 @@
             }
           });
         }
+
+        var modalBackdrop = document.getElementById('confirm-modal-backdrop');
+        if (modalBackdrop) {
+          modalBackdrop.addEventListener('click', function (e) {
+            if (e.target === modalBackdrop) {
+              resetModalState();
+              render();
+            }
+          });
+        }
+
+        document.querySelectorAll('[data-action]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            var action = el.getAttribute('data-action');
+            var id = el.getAttribute('data-id');
+            var person = el.getAttribute('data-person');
+            var rawYear = el.getAttribute('data-year');
+            var rawMonth = el.getAttribute('data-month');
+            var yearVal = parseInt(rawYear, 10);
+            var monthVal = parseInt(rawMonth, 10);
+
+            if (action === 'toggle-theme') {
+              state.darkMode = !state.darkMode;
+              persistState();
+              render();
+            } else if (action.indexOf('tab-') === 0) {
+              state.activeTab = action.slice(4);
+              render();
+            } else if (action === 'open-edit-roster-position-picker') {
+              if (Array.isArray(state.roster) && state.roster.length > 0) {
+                var sortedForEditPos = getSortedRosterList();
+                resetModalState();
+                state.showEditRosterPositionPicker = true;
+                state.editRosterPositionMemberId = sortedForEditPos[0].id;
+                state.editRosterPositionValue = normalizeRosterRole(sortedForEditPos[0].position);
+                render();
+              }
+            } else if (action === 'confirm-edit-roster-position') {
+              saveRosterPositionChange();
+            } else if (action === 'open-remove-roster-picker') {
+              if (Array.isArray(state.roster) && state.roster.length > 0) {
+                var sortedForPicker = getSortedRosterList();
+                resetModalState();
+                state.showRemoveRosterPicker = true;
+                state.removeRosterSelectedId = sortedForPicker[0].id;
+                render();
+              }
+            } else if (action === 'confirm-remove-selected-roster-member') {
+              var selectEl = document.getElementById('remove-roster-employee-select');
+              var chosenId = selectEl ? selectEl.value : state.removeRosterSelectedId;
+              resetModalState();
+              if (chosenId) {
+                var removedPicked = state.roster.find(function (m) { return m.id === chosenId; });
+                state.roster = state.roster.filter(function (m) { return m.id !== chosenId; });
+                if (removedPicked && !state.rosterNameInput) {
+                  state.rosterNameInput = removedPicked.name;
+                }
+                if (removedPicked) {
+                  setRosterFeedbackWithTimeout('success', 'Removed ' + removedPicked.name + '.', 2000);
+                }
+                persistState();
+              }
+              render();
+            } else if (action === 'confirm-delete-roster-member') {
+              var deleteRosterId = state.pendingDeleteRosterId;
+              resetModalState();
+              if (deleteRosterId) {
+                var removedMember = state.roster.find(function (m) { return m.id === deleteRosterId; });
+                state.roster = state.roster.filter(function (m) { return m.id !== deleteRosterId; });
+                if (removedMember && !state.rosterNameInput) {
+                  state.rosterNameInput = removedMember.name;
+                }
+                persistState();
+              }
+              render();
+            } else if (action === 'empinfo-apply-pasted-csv') {
+              applyEmployeeFormCsv(state.employeeInfoCsvPaste, 'Pasted CSV');
+            } else if (action === 'empinfo-clear-responses') {
+              state.employeeFormHeaders = [];
+              state.employeeFormRows = [];
+              state.employeeFormLastSync = null;
+              state.employeeInfoPage = 1;
+              state.employeeInfoStatus = {
+                type: 'success',
+                message: 'Cleared synced form responses.',
+              };
+              persistState();
+              render();
+            } else if (action === 'empinfo-go-page') {
+              applyManualPage(
+                'employee-info-page-input',
+                function () {
+                  return buildEmployeeInfoPageData(
+                    state.employeeFormHeaders,
+                    state.employeeFormRows,
+                    state.employeeInfoSearch,
+                    state.employeeInfoLimit,
+                    state.employeeInfoPage
+                  );
+                },
+                'employeeInfoPage',
+                syncEmployeeInfoTableView,
+                data
+              );
+            } else if (action === 'empinfo-prev-page') {
+              state.employeeInfoPage = Math.max(1, (parseInt(state.employeeInfoPage, 10) || 1) - 1);
+              persistState();
+              syncEmployeeInfoTableView(data);
+            } else if (action === 'empinfo-next-page') {
+              var infoData = buildEmployeeInfoPageData(
+                state.employeeFormHeaders,
+                state.employeeFormRows,
+                state.employeeInfoSearch,
+                state.employeeInfoLimit,
+                state.employeeInfoPage
+              );
+              state.employeeInfoPage = Math.min(infoData.totalPages, infoData.page + 1);
+              persistState();
+              syncEmployeeInfoTableView(data);
+            } else if (action === 'set-monthly-year') {
+              if (rawYear === 'all') {
+                state.monthlyAllYears = true;
+              } else if (Number.isFinite(yearVal)) {
+                state.monthlyAllYears = false;
+                state.monthlyYear = yearVal;
+              }
+              persistState();
+              render();
+            } else if (action === 'set-monthly-month') {
+              if (rawMonth === 'all') {
+                state.monthlyAllMonths = true;
+              } else if (Number.isFinite(monthVal)) {
+                state.monthlyAllMonths = false;
+                state.monthlyMonth = monthVal;
+              }
+              persistState();
+              render();
+            } else if (action === 'top-mode-monthly' || action === 'top-mode-yearly' || action === 'top-mode-all') {
+              state.topSellersMode = action.replace('top-mode-', '');
+              persistState();
+              render();
+            } else if (action === 'emp-mode-monthly' || action === 'emp-mode-yearly' || action === 'emp-mode-all') {
+              state.empSummaryMode = action.replace('emp-mode-', '');
+              state.empSummaryPage = 1;
+              persistState();
+              render();
+            } else if (action === 'emp-go-page') {
+              applyManualPage(
+                'employee-summary-page-input',
+                function () {
+                  return buildEmployeeSummaryPageData(
+                    data.employeesSummaryList,
+                    state.employeeSearch,
+                    state.empSummaryLimit,
+                    state.empSummaryPage
+                  );
+                },
+                'empSummaryPage',
+                syncEmployeeSummaryView,
+                data
+              );
+            } else if (action === 'emp-prev-page') {
+              state.empSummaryPage = Math.max(1, (parseInt(state.empSummaryPage, 10) || 1) - 1);
+              persistState();
+              syncEmployeeSummaryView(data);
+            } else if (action === 'emp-next-page') {
+              var empInfo = buildEmployeeSummaryPageData(
+                data.employeesSummaryList,
+                state.employeeSearch,
+                state.empSummaryLimit,
+                state.empSummaryPage
+              );
+              state.empSummaryPage = Math.min(empInfo.totalPages, empInfo.page + 1);
+              persistState();
+              syncEmployeeSummaryView(data);
+            } else if (action === 'rec-mode-monthly' || action === 'rec-mode-yearly' || action === 'rec-mode-all') {
+              state.recordsFilterMode = action.replace('rec-mode-', '');
+              state.recordsPage = 1;
+              persistState();
+              render();
+            } else if (action === 'rec-type-all' || action === 'rec-type-Deposit' || action === 'rec-type-Withdraw') {
+              state.recordsTypeFilter = action.replace('rec-type-', '');
+              state.recordsPage = 1;
+              persistState();
+              render();
+            } else if (action === 'rec-go-page') {
+              applyManualPage(
+                'bank-records-page-input',
+                function () {
+                  return buildBankRecordsPageData(
+                    data.periodFilteredRecords,
+                    state.recordsSearch,
+                    state.recordsLimit,
+                    state.recordsPage
+                  );
+                },
+                'recordsPage',
+                syncBankRecordsView,
+                data
+              );
+            } else if (action === 'rec-prev-page') {
+              state.recordsPage = Math.max(1, (parseInt(state.recordsPage, 10) || 1) - 1);
+              persistState();
+              syncBankRecordsView(data);
+            } else if (action === 'rec-next-page') {
+              var recInfo = buildBankRecordsPageData(
+                data.periodFilteredRecords,
+                state.recordsSearch,
+                state.recordsLimit,
+                state.recordsPage
+              );
+              state.recordsPage = Math.min(recInfo.totalPages, recInfo.page + 1);
+              persistState();
+              syncBankRecordsView(data);
+            } else if (action === 'request-clear-records') {
+              resetModalState();
+              state.confirmClearRecords = true;
+              render();
+            } else if (action === 'confirm-clear-records') {
+              state.records = [];
+              state.owedOverrides = {};
+              state.tipSettlements = {};
+              state.recordsPage = 1;
+              state.empSummaryPage = 1;
+              state.editingId = null;
+              state.editAmountValue = '';
+              state.importReport = null;
+              resetModalState();
+              persistState();
+              render();
+            } else if (action === 'cancel-confirm-modal') {
+              resetModalState();
+              render();
+            } else if (action === 'start-edit') {
+              var found = state.records.find(function (r) { return r.id === id; });
+              if (found) {
+                state.editingId = id;
+                state.editAmountValue = String(found.amount);
+                render();
+              }
+            } else if (action === 'save-edit') {
+              saveEdit(id);
+            } else if (action === 'cancel-edit') {
+              state.editingId = null;
+              render();
+            } else if (action === 'request-delete-row') {
+              resetModalState();
+              state.pendingDeleteId = id;
+              render();
+            } else if (action === 'confirm-delete-row') {
+              var deleteId = state.pendingDeleteId;
+              resetModalState();
+              if (deleteId) {
+                state.records = state.records.filter(function (r) { return r.id !== deleteId; });
+                persistState();
+                if (state.editingId === deleteId) state.editingId = null;
+              }
+              render();
+            } else if (action === 'start-owed-edit') {
+              var oRow = data.tipsLedger.find(function (item) { return item.personKey === person; });
+              if (oRow) {
+                state.editingOwedPerson = person;
+                state.editOwedValue = String(oRow.owed);
+                render();
+              }
+            } else if (action === 'save-owed') {
+              saveOwedEdit(person);
+            } else if (action === 'cancel-owed') {
+              state.editingOwedPerson = null;
+              render();
+            } else if (action === 'process-person') {
+              var row = data.tipsLedger.find(function (item) { return item.personKey === person; });
+              if (row && row.owed > 0) {
+                settleTipRow(row, new Date().toLocaleString());
+                persistState();
+                render();
+              }
+            } else if (action === 'process-all') {
+              var nowLabel = new Date().toLocaleString();
+              data.tipsLedger.forEach(function (row) {
+                if (row.owed > 0) {
+                  settleTipRow(row, nowLabel);
+                }
+              });
+              persistState();
+              render();
+            }
+          });
+        });
       }
 
       function saveEdit(id) {
@@ -3269,7 +3466,16 @@
         state.records.forEach(function (r) {
           var idKey = String(r.id).trim().toLowerCase();
           existingIds[idKey] = true;
-          existingSigs[buildTxSignature(idKey, r.timestamp, normalizeTxType(r.type), r.amount)] = true;
+          var normalizedType = normalizeTxType(r.type);
+          var sig =
+            idKey +
+            '|' +
+            String(r.timestamp).toLowerCase() +
+            '|' +
+            normalizedType.toLowerCase() +
+            '|' +
+            (Number(r.amount) || 0).toFixed(2);
+          existingSigs[sig] = true;
         });
 
         var result = parseRecordsFromCsvText(state.csvText, existingIds, existingSigs);
@@ -3288,7 +3494,6 @@
         render();
       }
 
-      bindRootDelegation();
       configureAutoSyncTimer();
       render();
       if (String(state.employeeFormUrl || '').trim()) {
