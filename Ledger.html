@@ -14,6 +14,9 @@
         darkMode: 'class',
         theme: {
           extend: {
+            colors: {
+              brightRed: '#ff2a2a',
+            },
             fontFamily: {
               sans: ['Ubuntu', 'system-ui', '-apple-system', 'sans-serif'],
               mono: ['Ubuntu', 'system-ui', '-apple-system', 'sans-serif'],
@@ -27,10 +30,36 @@
     *, *::before, *::after {
       font-family: 'Ubuntu', system-ui, -apple-system, sans-serif !important;
     }
+
+    /* Custom Scrollbars matching Habibi Bar & Grill theme */
+    html, * {
+      scrollbar-width: thin;
+      scrollbar-color: #6b2d14 #170D09;
+    }
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #170D09;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #6b2d14;
+      border-radius: 9999px;
+      border: 2px solid #170D09;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #f05e1b;
+    }
+    ::-webkit-scrollbar-corner {
+      background: #170D09;
+    }
+
     html, body, #app {
       width: 100%;
       max-width: 100%;
       margin: 0;
+      background-color: #171717;
       font-family: 'Ubuntu', system-ui, -apple-system, sans-serif;
     }
     .wrap {
@@ -75,62 +104,79 @@
     .card {
       border-radius: 16px;
       padding: 18px;
-      border: 1px solid rgba(148, 163, 184, 0.25);
+      border: 2px solid #f05e1b;
       transition: border-color 0.2s ease;
+      background: #261813;
+    }
+    .metric-card {
+      border: 1px solid #f05e1b;
     }
     .table-outer {
-      border: 1px solid rgba(148, 163, 184, 0.25);
+      border: 1px solid #f05e1b;
       border-radius: 12px;
+      background: #36211A;
       transition: border-color 0.2s ease;
+    }
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      border-radius: 11px;
+      scrollbar-width: thin;
+      scrollbar-color: #6b2d14 #261813;
+    }
+    .table-scroll::-webkit-scrollbar {
+      height: 9px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #261813;
+      border-radius: 0 0 11px 11px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #6b2d14;
+      border-radius: 9999px;
+      border: 2px solid #261813;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #f05e1b;
     }
     .period-switcher,
     .app-select {
       transition: border-color 0.2s ease;
     }
-    .card:hover,
-    .table-outer:hover,
-    .period-switcher:hover,
-    .app-select:hover,
     .app-select:focus {
       border-color: #f05e1b;
-    }
-    .app-select:hover,
-    .app-select:focus {
       outline: none;
     }
     .section-shadow {
       box-shadow:
-        0 14px 32px -10px rgba(15, 23, 42, 0.14),
-        0 4px 12px -4px rgba(15, 23, 42, 0.08);
-    }
-    html.dark .card,
-    html.dark .table-outer {
-      border-color: rgba(203, 213, 225, 0.16);
-    }
-    html.dark .section-shadow {
-      box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.08),
         0 20px 44px -12px rgba(0, 0, 0, 0.92),
-        0 8px 20px -6px rgba(15, 23, 42, 0.85);
+        0 8px 20px -6px rgba(240, 94, 27, 0.22);
     }
-    html.dark body { background: #020617; color: #f1f5f9; }
-    html.dark .card, html.dark header, html.dark table { background: #131c31; }
-    html:not(.dark) body { background: #f8fafc; color: #0f172a; }
-    html:not(.dark) .card, html:not(.dark) header, html:not(.dark) table { background: #ffffff; }
-    table { width: 100%; border-collapse: collapse; }
+    body { background: #171717; color: #f1f5f9; }
+    header { background: #170D09; }
+    table { background: #261813; width: 100%; border-collapse: collapse; }
+    table.dashboard-stats-table { background: #36211A; }
+    table.top-sellers-table { background: #36211A; }
     th, td { padding: 10px 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
     th { text-align: left; font-size: 12px; opacity: 0.75; }
     tbody#roster-tbody td { border-bottom: none; }
     tbody#roster-tbody tr.role-divider > td {
-      border-top: 1px solid rgba(148, 163, 184, 0.35);
-    }
-    html.dark tbody#roster-tbody tr.role-divider > td {
-      border-top-color: rgba(203, 213, 225, 0.24);
+      border-top: 1px solid rgba(203, 213, 225, 0.24);
     }
     button { cursor: pointer; }
+    button.no-data-locked,
+    button.no-data-locked:hover {
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+    .bright-red-num {
+      color: #ff2a2a;
+    }
   </style>
 </head>
-<body class="antialiased bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
+<body class="antialiased bg-[#171717] text-slate-100 transition-colors duration-200">
   <div id="app"></div>
 
   <script>
@@ -138,6 +184,16 @@
       var STORAGE_KEY = 'ledger_tips_hub_state_v2';
       var DEFAULT_EMPLOYEE_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTxfL8ZPZSiJd6EYptMRhcqQnOUrsmG5fc2iTWlSlObzsKn00FYumCTgPDmgpy6W6saqsL1kBZaiiCX/pub?gid=634699967&single=true&output=csv';
       var LIMIT_CHOICES = [10, 25, 50, 100];
+
+      var EMPLOYEE_INFO_HEADERS = [
+        'Timestamp',
+        'First / Last Name',
+        'Phone Number',
+        'Bank Number',
+        'Citizen ID',
+        'Todays Date',
+        'Time Zone'
+      ];
 
       var ROSTER_ROLES = [
         'CEO',
@@ -193,7 +249,6 @@
       ];
 
       var PERSISTED_KEYS = [
-        'darkMode',
         'monthlyYear',
         'monthlyMonth',
         'monthlyAllMonths',
@@ -233,6 +288,47 @@
         return 'Deposit';
       }
 
+      function generateTransactionId(existingIdsSet) {
+        var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
+        var length = 20;
+        var candidate = '';
+        var attempts = 0;
+
+        while (attempts < 50) {
+          candidate = '';
+          if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+            var bytes = new Uint8Array(length);
+            window.crypto.getRandomValues(bytes);
+            for (var i = 0; i < length; i++) {
+              candidate += chars.charAt(bytes[i] % chars.length);
+            }
+          } else {
+            for (var j = 0; j < length; j++) {
+              candidate += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+          }
+          if (!existingIdsSet || !existingIdsSet[candidate.toLowerCase()]) {
+            return candidate;
+          }
+          attempts += 1;
+        }
+
+        return candidate + '_' + Date.now().toString(36);
+      }
+
+      function getNowTimestampString() {
+        var now = new Date();
+        return (
+          formatLocalIsoDate(now) +
+          ' ' +
+          String(now.getHours()).padStart(2, '0') +
+          ':' +
+          String(now.getMinutes()).padStart(2, '0') +
+          ':' +
+          String(now.getSeconds()).padStart(2, '0')
+        );
+      }
+
       function cleanPersonName(rawName) {
         if (!rawName) return null;
         var cleaned = String(rawName)
@@ -261,10 +357,6 @@
 
       function normalizeRosterRole(rawRole) {
         return resolveRosterRole(rawRole) || 'Employee';
-      }
-
-      function isValidRosterRole(rawRole) {
-        return resolveRosterRole(rawRole) !== null;
       }
 
       function getRoleGroupKey(role) {
@@ -328,6 +420,22 @@
         }
 
         return null;
+      }
+
+      function parseTimestampSortValue(rawTs) {
+        if (!rawTs) return null;
+        var s = String(rawTs).trim();
+        var isoLike = s.replace(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})\s+/, '$1-$2-$3T');
+        var directMs = Date.parse(isoLike);
+        if (Number.isFinite(directMs)) return directMs;
+
+        var parts = parseDateParts(s);
+        if (!parts) return null;
+        var timeMatch = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+        var hr = timeMatch ? parseInt(timeMatch[1], 10) : 0;
+        var min = timeMatch ? parseInt(timeMatch[2], 10) : 0;
+        var sec = timeMatch && timeMatch[3] ? parseInt(timeMatch[3], 10) : 0;
+        return new Date(parts.year, parts.month - 1, parts.day, hr, min, sec).getTime();
       }
 
       function toIsoDateString(rawDate) {
@@ -744,7 +852,6 @@
         var defaultYear = new Date().getFullYear();
         var defaultMonth = new Date().getMonth() + 1;
         var defaults = {
-          darkMode: true,
           monthlyYear: defaultYear,
           monthlyMonth: defaultMonth,
           monthlyAllMonths: false,
@@ -796,7 +903,6 @@
           var validTypes = ['all', 'Deposit', 'Withdraw'];
 
           return {
-            darkMode: typeof parsed.darkMode === 'boolean' ? parsed.darkMode : defaults.darkMode,
             monthlyYear: Number.isFinite(Number(parsed.monthlyYear)) ? Number(parsed.monthlyYear) : fallbackYr,
             monthlyMonth: Number.isFinite(Number(parsed.monthlyMonth)) ? Number(parsed.monthlyMonth) : fallbackMo,
             monthlyAllMonths: typeof parsed.monthlyAllMonths === 'boolean' ? parsed.monthlyAllMonths : defaults.monthlyAllMonths,
@@ -851,6 +957,10 @@
         pendingDeleteRosterId: null,
         csvText: '',
         importReport: null,
+        manualTxType: 'Deposit',
+        manualTxAmount: '',
+        manualTxDescription: '',
+        manualTxFeedback: null,
         editingId: null,
         editAmountValue: '',
         pendingDeleteId: null,
@@ -858,7 +968,6 @@
         editingOwedPerson: null,
         editOwedValue: '',
         employeeInfoSearch: '',
-        employeeInfoCsvPaste: '',
         employeeInfoStatus: null,
         employeeInfoSyncing: false,
       });
@@ -866,6 +975,15 @@
       var autoSyncTimer = null;
       var rosterFeedbackTimer = null;
       var rootListenersBound = false;
+
+      function getNoDataButtonAttrs(isDisabled) {
+        if (!isDisabled) return '';
+        return ' aria-disabled="true" data-no-data-locked="1" tabindex="-1"';
+      }
+
+      function getNoDataButtonClass(baseClass, isDisabled) {
+        return isDisabled ? baseClass + ' no-data-locked' : baseClass;
+      }
 
       function resetModalState() {
         state.showEditRosterPositionPicker = false;
@@ -921,12 +1039,6 @@
           style: 'currency',
           currency: 'USD',
         }).format(safe);
-      }
-
-      function formatUnpaidTotalTips(val) {
-        var num = Number(val);
-        var safe = Number.isFinite(num) ? num : 0;
-        return Math.abs(safe) === 0 ? '$0' : formatCurrency(safe);
       }
 
       function parseDescriptionMetadata(description) {
@@ -1041,41 +1153,74 @@
         }
       }
 
+      function compareRecordsNewestFirst(a, b) {
+        var tsA = parseTimestampSortValue(a && a.timestamp);
+        var tsB = parseTimestampSortValue(b && b.timestamp);
+        if (tsA !== null && tsB !== null && tsA !== tsB) {
+          return tsB - tsA;
+        }
+        var idxA = typeof a._origIndex === 'number' ? a._origIndex : 0;
+        var idxB = typeof b._origIndex === 'number' ? b._origIndex : 0;
+        return idxB - idxA;
+      }
+
       function computeData() {
-        var runningBalance = 0;
         var currentYear = new Date().getFullYear();
         var yearsSet = {};
         [currentYear, 2026, 2025, 2024, 2023].forEach(function (yr) {
           yearsSet[yr] = true;
         });
 
-        var recordsWithBalance = state.records.map(function (rec) {
+        var indexedRecords = state.records.map(function (rec, origIdx) {
           var amt = Number(rec.amount) || 0;
           var normalizedType = normalizeTxType(rec.type);
-          runningBalance += normalizedType === 'Deposit' ? amt : -amt;
+          var signedAmt = normalizedType === 'Deposit' ? amt : -amt;
           var meta = parseDescriptionMetadata(rec.description);
           var ym = extractYearMonth(rec.timestamp);
+          var sortTs = parseTimestampSortValue(rec.timestamp);
           yearsSet[ym.year] = true;
-
-          var newBalance =
-            typeof rec.csvNewBalance === 'number' && Number.isFinite(rec.csvNewBalance)
-              ? rec.csvNewBalance
-              : runningBalance;
 
           return {
             id: rec.id,
             timestamp: rec.timestamp,
             type: normalizedType,
             amount: amt,
+            signedAmt: signedAmt,
             description: rec.description,
             csvNewBalance: rec.csvNewBalance,
-            newBalance: newBalance,
             meta: meta,
             year: ym.year,
             month: ym.month,
             day: ym.day,
+            _origIndex: origIdx,
+            _sortTs: sortTs,
           };
         });
+
+        var chronologicalRecords = indexedRecords.slice().sort(function (a, b) {
+          if (a._sortTs !== null && b._sortTs !== null && a._sortTs !== b._sortTs) {
+            return a._sortTs - b._sortTs;
+          }
+          return a._origIndex - b._origIndex;
+        });
+
+        var runningBalance = 0;
+        var hasSeededCsvBalance = false;
+
+        chronologicalRecords.forEach(function (rec) {
+          if (
+            !hasSeededCsvBalance &&
+            typeof rec.csvNewBalance === 'number' &&
+            Number.isFinite(rec.csvNewBalance)
+          ) {
+            runningBalance = Number((rec.csvNewBalance - rec.signedAmt).toFixed(2));
+            hasSeededCsvBalance = true;
+          }
+          runningBalance = Number((runningBalance + rec.signedAmt).toFixed(2));
+          rec.newBalance = runningBalance;
+        });
+
+        var recordsWithBalance = indexedRecords.slice().sort(compareRecordsNewestFirst);
 
         var availableYears = Object.keys(yearsSet)
           .map(function (y) { return parseInt(y, 10); })
@@ -1236,19 +1381,14 @@
       }
 
       function applyThemeClass() {
-        document.documentElement.classList.toggle('dark', Boolean(state.darkMode));
+        document.documentElement.classList.add('dark');
       }
 
       function renderMetricCard(title, value, highlight, valueColorClass) {
-        var bg = highlight
-          ? 'bg-indigo-50/60 dark:bg-indigo-950/25'
-          : 'bg-white dark:bg-slate-900';
         var valClass = valueColorClass ? ' ' + valueColorClass : '';
         return (
-          '<div class="card rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 ' +
-          bg +
-          ' shadow-sm">' +
-          '<div class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">' +
+          '<div class="metric-card rounded-2xl p-4 sm:p-5 shadow-sm" style="background-color: #36211A;">' +
+          '<div class="text-xs font-medium uppercase tracking-wider text-slate-400">' +
           escapeHtml(title) +
           '</div>' +
           '<div class="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight' +
@@ -1260,7 +1400,7 @@
         );
       }
 
-      function renderSegmentedButtons(items, isActiveFn, buildAttrsFn) {
+      function renderSegmentedButtons(items, isActiveFn, buildAttrsFn, customBg) {
         var btnsHtml = items
           .map(function (item) {
             var active = isActiveFn(item);
@@ -1270,7 +1410,7 @@
               ' class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase transition-all ' +
               (active
                 ? 'bg-[#f05e1b] text-black shadow-sm'
-                : 'text-slate-600 dark:text-slate-400') +
+                : 'text-slate-400') +
               '">' +
               escapeHtml(item.label) +
               '</button>'
@@ -1278,8 +1418,14 @@
           })
           .join('');
 
+        var bgAttr = customBg
+          ? ' style="background-color: ' + escapeHtml(customBg) + ';"'
+          : '';
+
         return (
-          '<div class="period-switcher inline-flex flex-wrap items-center bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 p-1 rounded-xl gap-0.5">' +
+          '<div class="period-switcher inline-flex flex-wrap items-center bg-slate-800 border border-[#f05e1b] p-1 rounded-xl gap-0.5"' +
+          bgAttr +
+          '>' +
           btnsHtml +
           '</div>'
         );
@@ -1310,14 +1456,15 @@
           renderSegmentedButtons(
             modes,
             function (m) { return currentMode === m.key; },
-            function (m) { return 'data-action="' + escapeHtml(prefix + '-mode-' + m.key) + '"'; }
+            function (m) { return 'data-action="' + escapeHtml(prefix + '-mode-' + m.key) + '"'; },
+            '#36211A'
           );
 
         if (yearSelectId && (currentMode === 'yearly' || currentMode === 'monthly')) {
           controls +=
             '<select id="' +
             escapeHtml(yearSelectId) +
-            '" class="app-select rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1 text-xs font-medium">' +
+            '" style="background-color: #36211A;" class="app-select rounded-lg border border-[#f05e1b] bg-slate-950 px-2.5 py-1 text-xs font-medium">' +
             yearOpts +
             '</select>';
         }
@@ -1325,7 +1472,7 @@
           controls +=
             '<select id="' +
             escapeHtml(monthSelectId) +
-            '" class="app-select rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1 text-xs font-medium">' +
+            '" style="background-color: #36211A;" class="app-select rounded-lg border border-[#f05e1b] bg-slate-950 px-2.5 py-1 text-xs font-medium">' +
             monthOpts +
             '</select>';
         }
@@ -1335,14 +1482,15 @@
 
       function renderTypeSwitcher(currentType) {
         var types = [
-          { key: 'all', label: 'ALL TYPES' },
+          { key: 'all', label: 'ALL' },
           { key: 'Deposit', label: 'DEPOSIT' },
           { key: 'Withdraw', label: 'WITHDRAW' },
         ];
         return renderSegmentedButtons(
           types,
           function (t) { return currentType === t.key; },
-          function (t) { return 'data-action="rec-type-' + escapeHtml(t.key) + '"'; }
+          function (t) { return 'data-action="rec-type-' + escapeHtml(t.key) + '"'; },
+          '#36211A'
         );
       }
 
@@ -1364,7 +1512,7 @@
           escapeHtml(id) +
           '" aria-label="' +
           escapeHtml(ariaLabel) +
-          '" class="app-select rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-medium">' +
+          '" style="background-color: #36211A;" class="app-select rounded-lg border border-[#f05e1b] bg-slate-950 px-2.5 py-1.5 text-xs font-medium">' +
           optionsHtml +
           '</select>'
         );
@@ -1374,29 +1522,48 @@
         var prevDisabled = config.page <= 1;
         var nextDisabled = config.page >= config.totalPages;
         var inputDisabled = config.totalPages <= 1;
+        var bgAttr = config.bgColor
+          ? ' style="background-color: ' + escapeHtml(config.bgColor) + ';"'
+          : '';
+        var ctrlStyle = config.controlStyle || {};
+        var ctrlBg = ctrlStyle.bgColor ? 'background-color: ' + escapeHtml(ctrlStyle.bgColor) + ';' : '';
+        var ctrlBorder = ctrlStyle.borderColor ? 'border-color: ' + escapeHtml(ctrlStyle.borderColor) + ';' : '';
+        var ctrlInlineStyle = (ctrlBg || ctrlBorder) ? ' style="' + ctrlBg + ctrlBorder + '"' : '';
+        var buttonClass = ctrlStyle.borderColor
+          ? 'px-2.5 py-1.5 rounded-lg text-xs font-medium border hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors'
+          : 'px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors';
+        var inputClass = ctrlStyle.borderColor
+          ? 'w-16 rounded-lg border px-2 py-1 text-center text-xs font-normal disabled:opacity-40 disabled:cursor-not-allowed'
+          : 'w-16 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-center text-xs font-normal disabled:opacity-40 disabled:cursor-not-allowed';
+
+        var statusText = 'Page ' + config.page + ' of ' + config.totalPages;
+        if (config.countLabel) {
+          statusText += ' (' + escapeHtml(config.countLabel) + ')';
+        }
 
         return (
           '<div id="' +
           escapeHtml(config.containerId) +
-          '" class="px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">' +
+          '"' +
+          bgAttr +
+          ' class="px-5 sm:px-6 py-3.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">' +
           '<span id="' +
           escapeHtml(config.statusId) +
-          '" class="text-slate-500 dark:text-slate-400">Page ' +
-          config.page +
-          ' of ' +
-          config.totalPages +
-          ' (' +
-          escapeHtml(config.countLabel) +
-          ')</span>' +
+          '" class="text-slate-400">' +
+          statusText +
+          '</span>' +
           '<div class="flex flex-wrap items-center gap-2">' +
           '<button type="button" data-action="' +
           escapeHtml(config.prevAction) +
           '" ' +
           (prevDisabled ? 'disabled' : '') +
-          ' aria-label="Previous page" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">←</button>' +
+          ctrlInlineStyle +
+          ' aria-label="Previous page" class="' +
+          buttonClass +
+          '">←</button>' +
           '<label for="' +
           escapeHtml(config.inputId) +
-          '" class="text-xs text-slate-500 dark:text-slate-400">Page:</label>' +
+          '" class="text-xs text-slate-400">Page:</label>' +
           '<input id="' +
           escapeHtml(config.inputId) +
           '" type="number" min="1" max="' +
@@ -1405,19 +1572,25 @@
           config.page +
           '" ' +
           (inputDisabled ? 'disabled' : '') +
-          ' aria-label="Jump to page" class="w-16 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 text-center text-xs font-normal disabled:opacity-40 disabled:cursor-not-allowed" />' +
+          ctrlInlineStyle +
+          ' aria-label="Jump to page" class="' +
+          inputClass +
+          '" />' +
           '<button type="button" data-action="' +
           escapeHtml(config.nextAction) +
           '" ' +
           (nextDisabled ? 'disabled' : '') +
-          ' aria-label="Next page" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">→</button>' +
+          ctrlInlineStyle +
+          ' aria-label="Next page" class="' +
+          buttonClass +
+          '">→</button>' +
           '</div></div>'
         );
       }
 
       function renderEmployeeStatsRowHtml(emp) {
         return (
-          '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">' +
+          '<tr class="hover:bg-slate-800/40 transition-colors">' +
           '<td class="py-3 px-4 font-semibold">' + escapeHtml(emp.name) + '</td>' +
           '<td class="py-3 px-4 text-center font-normal">' + escapeHtml(formatCurrency(emp.totalSaleAmount)) + '</td>' +
           '<td class="py-3 px-4 text-center font-normal">' + escapeHtml(formatCurrency(emp.totalTips)) + '</td>' +
@@ -1429,7 +1602,7 @@
 
       function buildTopSellersRowsHtml(topSellersList) {
         if (!topSellersList || topSellersList.length === 0) {
-          return '<tr><td colspan="5" class="py-8 text-center text-slate-500 dark:text-slate-400">No seller sales found.</td></tr>';
+          return '';
         }
         return topSellersList.map(renderEmployeeStatsRowHtml).join('');
       }
@@ -1458,11 +1631,9 @@
 
         var paged = paginateItems(filteredEmployees, limitRaw, pageRaw);
         var rowsHtml = paged.slice.length === 0
-          ? '<tr><td colspan="5" class="py-8 text-center text-slate-500 dark:text-slate-400">' +
-            (searchTerm
-              ? 'No employees match "' + escapeHtml(searchRaw) + '".'
-              : 'No employee sales or deliveries found.') +
-            '</td></tr>'
+          ? (searchTerm
+              ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">No employees match "' + escapeHtml(searchRaw) + '".</td></tr>'
+              : '')
           : paged.slice.map(renderEmployeeStatsRowHtml).join('');
 
         return Object.assign({}, paged, { html: rowsHtml });
@@ -1477,7 +1648,12 @@
           nextAction: 'emp-next-page',
           page: empBuilt.page,
           totalPages: empBuilt.totalPages,
-          countLabel: empBuilt.count + ' employee' + (empBuilt.count === 1 ? '' : 's'),
+          countLabel: '',
+          bgColor: '#170D09',
+          controlStyle: {
+            bgColor: '#36211A',
+            borderColor: '#f05e1b',
+          },
         });
       }
 
@@ -1498,10 +1674,10 @@
 
       function renderRosterHeaderStatsHtml(rosterList) {
         var counts = computeRosterCounts(rosterList);
-        var itemClass = 'px-2.5 py-1 rounded-lg text-xs font-medium uppercase text-slate-600 dark:text-slate-400';
+        var itemClass = 'px-2.5 py-1 rounded-lg text-xs font-medium uppercase text-slate-400';
 
         return (
-          '<div id="roster-header-stats" class="period-switcher inline-flex flex-wrap items-center bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 p-1 rounded-xl gap-0.5">' +
+          '<div id="roster-header-stats" style="background-color: #36211A;" class="period-switcher inline-flex flex-wrap items-center bg-slate-800 border border-[#f05e1b] p-1 rounded-xl gap-0.5">' +
           '<span class="' + itemClass + '">NA: ' + counts.NA + '</span>' +
           '<span class="' + itemClass + '">EU: ' + counts.EU + '</span>' +
           '<span class="' + itemClass + '">AU: ' + counts.AU + '</span>' +
@@ -1523,8 +1699,8 @@
           escapeHtml(member.id) +
           '" value="' +
           escapeHtml(normDate) +
-          '" class="app-select rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 text-xs" />' +
-          '<span class="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">' +
+          '" style="background-color: #36211A;" class="app-select rounded-lg border border-slate-700 px-2 py-1 text-xs" />' +
+          '<span class="text-xs font-medium text-slate-400 whitespace-nowrap">' +
           escapeHtml(daysText) +
           '</span>' +
           '</div>'
@@ -1534,7 +1710,7 @@
       function buildRosterTableHtml() {
         var sorted = getSortedRosterList();
         if (sorted.length === 0) {
-          return '<tr><td colspan="8" class="py-10 text-center text-slate-500 dark:text-slate-400">No roster members added yet. Use the form above to add staff.</td></tr>';
+          return '';
         }
 
         var prevGroup = null;
@@ -1547,20 +1723,20 @@
 
             var trClass =
               (isNewRoleGroup ? 'role-divider ' : '') +
-              'hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors';
+              'hover:bg-slate-800/40 transition-colors';
 
             var displayTz = normalizeRegionTimeZone(member.timeZone) || (toIsoDateString(member.timeZone) ? '' : member.timeZone);
 
             return (
               '<tr class="' + trClass + '">' +
-              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' + escapeHtml(normalizedRole) + '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(normalizedRole) + '</td>' +
               '<td class="py-3 px-3 text-center text-xs font-normal whitespace-nowrap">' + escapeHtml(member.name) + '</td>' +
-              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' + escapeHtml(member.phoneNumber || '—') + '</td>' +
-              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' + escapeHtml(member.bankNumber || '—') + '</td>' +
-              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' + escapeHtml(member.citizenId || '—') + '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(member.phoneNumber || '—') + '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(member.bankNumber || '—') + '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(member.citizenId || '—') + '</td>' +
               '<td class="py-2.5 px-3 text-center whitespace-nowrap">' + renderDateAndDaysCell(member, 'hireDate', member.hireDate) + '</td>' +
               '<td class="py-2.5 px-3 text-center whitespace-nowrap">' + renderDateAndDaysCell(member, 'promotionDate', member.promotionDate) + '</td>' +
-              '<td class="py-3 px-3 text-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">' + escapeHtml(displayTz || '—') + '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(displayTz || '—') + '</td>' +
               '</tr>'
             );
           })
@@ -1569,7 +1745,7 @@
 
       function renderRosterView() {
         var rosterRowsHtml = buildRosterTableHtml();
-        var availableNames = getAvailableEmployeeNamesForRoster(state.rosterNameInput, null);
+        var availableNames = getAvailableEmployeeNamesForRoster('', null);
         var selectedName = availableNames.indexOf(state.rosterNameInput) !== -1
           ? state.rosterNameInput
           : '';
@@ -1601,18 +1777,19 @@
           feedbackHtml =
             '<div id="roster-feedback-banner"><span class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-medium ' +
             (isErr
-              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400') +
+              ? 'bg-[#ff2a2a]/15 bright-red-num'
+              : 'bg-emerald-500/15 text-emerald-400') +
             '">' +
             escapeHtml(state.rosterFeedback.message) +
             '</span></div>';
         }
 
         var hasRosterMembers = Array.isArray(state.roster) && state.roster.length > 0;
+        var rosterActionsLocked = !hasRosterMembers;
 
         return (
           '<div class="space-y-8">' +
-          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
           '<div class="flex flex-wrap items-center gap-3">' +
           '<h2 class="text-base font-semibold uppercase">ROSTER</h2>' +
@@ -1621,28 +1798,32 @@
           '<label for="roster-name-select" class="sr-only">Name</label>' +
           '<select id="roster-name-select" ' +
           (availableNames.length === 0 ? 'disabled' : '') +
-          ' class="app-select rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm">' +
+          ' style="background-color: #36211A;" class="app-select rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-xs sm:text-sm">' +
           nameOptionsHtml +
           '</select>' +
           '<label for="roster-role-select" class="sr-only">Role</label>' +
-          '<select id="roster-role-select" class="app-select rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm font-medium">' +
+          '<select id="roster-role-select" style="background-color: #36211A;" class="app-select rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-xs sm:text-sm font-medium">' +
           roleOptionsHtml +
           '</select>' +
           '<button type="submit" ' +
           (availableNames.length === 0 ? 'disabled' : '') +
           ' class="px-3.5 py-1.5 rounded-xl bg-[#f05e1b] text-black text-xs sm:text-sm font-medium uppercase shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">ADD</button>' +
           '<button type="button" data-action="open-edit-roster-position-picker" ' +
-          (!hasRosterMembers ? 'disabled' : '') +
-          ' class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium uppercase border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">EDIT</button>' +
+          getNoDataButtonAttrs(rosterActionsLocked) +
+          ' style="background-color: #36211A;" class="' +
+          escapeHtml(getNoDataButtonClass('px-3 py-1.5 rounded-xl text-xs sm:text-sm font-normal uppercase border border-slate-700 hover:bg-slate-800 transition-colors', rosterActionsLocked)) +
+          '">EDIT</button>' +
           '<button type="button" data-action="open-remove-roster-picker" ' +
-          (!hasRosterMembers ? 'disabled' : '') +
-          ' aria-label="Remove employee from roster" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold uppercase text-rose-600 dark:text-rose-400 border border-rose-500/35 hover:bg-rose-500/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">REMOVE</button>' +
+          getNoDataButtonAttrs(rosterActionsLocked) +
+          ' aria-label="Remove employee from roster" style="background-color: #36211A;" class="' +
+          escapeHtml(getNoDataButtonClass('px-3 py-1.5 rounded-xl text-xs sm:text-sm font-normal uppercase bright-red-num border border-[#ff2a2a]/40 hover:bg-[#ff2a2a]/10 transition-colors', rosterActionsLocked)) +
+          '">REMOVE</button>' +
           '</form>' +
           '</div>' +
           feedbackHtml +
           '</div>' +
-          '<div class="table-outer overflow-x-auto"><table class="w-full text-center border-collapse"><thead>' +
-          '<tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">' +
+          '<div class="table-outer overflow-hidden" style="background-color: #36211A; border-color: #f05e1b;"><div class="table-scroll"><table style="background-color: #36211A;" class="w-full text-center border-collapse"><thead>' +
+          '<tr style="background-color: #170D09;" class="border-b border-slate-800 bg-slate-950/50 text-xs uppercase tracking-wider text-slate-400">' +
           '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Position</th>' +
           '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Name</th>' +
           '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Phone Number</th>' +
@@ -1653,31 +1834,43 @@
           '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Time Zone</th>' +
           '</tr></thead><tbody id="roster-tbody" class="text-sm">' +
           rosterRowsHtml +
-          '</tbody></table></div>' +
+          '</tbody></table></div></div>' +
           '</section>' +
           '</div>'
         );
       }
 
       function buildEmployeeInfoPageData(headers, rows, searchRaw, limitRaw, pageRaw) {
-        var rawHeaders = Array.isArray(headers) && headers.length > 0
-          ? headers
-          : ['Timestamp', 'Employee Name', 'Role', 'Phone', 'Email'];
-        var visibleHeaders = rawHeaders.slice(1);
+        var visibleHeaders = EMPLOYEE_INFO_HEADERS.slice();
+        var headerSet = {};
+        visibleHeaders.forEach(function (h) {
+          headerSet[String(h).trim().toLowerCase()] = true;
+        });
+
         var searchTerm = String(searchRaw || '').trim().toLowerCase();
 
         var filtered = (Array.isArray(rows) ? rows : []).filter(function (row) {
+          var rawCells = row && Array.isArray(row.cells) ? row.cells : [];
+          var rowSlice = rawCells.slice(1, 8);
+          var nonEmpty = rowSlice.filter(function (c) { return String(c || '').trim() !== ''; });
+          if (
+            nonEmpty.length > 0 &&
+            nonEmpty.every(function (c) { return Boolean(headerSet[String(c).trim().toLowerCase()]); })
+          ) {
+            return false;
+          }
+
           if (!searchTerm) return true;
           var haystack = row && row.searchText
             ? row.searchText
-            : (row && Array.isArray(row.cells) ? row.cells.join(' ') : '').toLowerCase();
+            : rawCells.join(' ').toLowerCase();
           return haystack.indexOf(searchTerm) !== -1;
         });
 
         var paged = paginateItems(filtered, limitRaw, pageRaw);
 
         var theadHtml =
-          '<tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">' +
+          '<tr style="background-color: #170D09;" class="border-b border-slate-800 bg-slate-950/50 text-xs uppercase tracking-wider text-slate-400">' +
           visibleHeaders
             .map(function (h, idx) {
               return (
@@ -1695,23 +1888,24 @@
         if (paged.slice.length === 0) {
           tbodyHtml =
             '<tr><td colspan="' +
-            Math.max(1, visibleHeaders.length) +
-            '" class="py-10 text-center text-slate-500 dark:text-slate-400">' +
+            visibleHeaders.length +
+            '" class="py-10 text-center text-slate-400">' +
             (searchTerm
               ? 'No Google Form responses match "' + escapeHtml(searchRaw) + '".'
               : state.employeeInfoSyncing
                 ? 'Loading employee info from Google Sheets...'
-                : 'No Google Form responses loaded yet. Click Sync Now above or paste CSV rows below.') +
+                : '') +
             '</td></tr>';
         } else {
           tbodyHtml = paged.slice
             .map(function (row) {
-              var visibleCells = (row && Array.isArray(row.cells) ? row.cells : []).slice(1);
+              var rawCells = row && Array.isArray(row.cells) ? row.cells : [];
+              var rowCells = rawCells.slice(1, 8);
               var cellsHtml = visibleHeaders
                 .map(function (_h, cIdx) {
-                  var val = visibleCells[cIdx] != null ? visibleCells[cIdx] : '';
+                  var val = rowCells[cIdx] != null ? rowCells[cIdx] : '';
                   return (
-                    '<td class="py-3 px-4 text-slate-800 dark:text-slate-200 ' +
+                    '<td class="py-3 px-4 text-slate-200 ' +
                     (cIdx === 0 ? 'font-semibold whitespace-nowrap' : 'font-normal') +
                     '">' +
                     escapeHtml(val) +
@@ -1720,7 +1914,7 @@
                 })
                 .join('');
 
-              return '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">' + cellsHtml + '</tr>';
+              return '<tr class="hover:bg-slate-800/40 transition-colors">' + cellsHtml + '</tr>';
             })
             .join('');
         }
@@ -1740,38 +1934,43 @@
           nextAction: 'empinfo-next-page',
           page: infoBuilt.page,
           totalPages: infoBuilt.totalPages,
-          countLabel: infoBuilt.count + ' response' + (infoBuilt.count === 1 ? '' : 's'),
+          countLabel: '',
+          bgColor: '#170D09',
+          controlStyle: {
+            bgColor: '#36211A',
+            borderColor: '#f05e1b',
+          },
         });
       }
 
       function buildBankRecordsPageData(recordsList, searchRaw, limitRaw, pageRaw) {
         var searchTerm = String(searchRaw || '').trim().toLowerCase();
 
-        var matched = recordsList.filter(function (rec) {
-          if (!searchTerm) return true;
-          var haystack = [
-            rec.id,
-            rec.timestamp,
-            normalizeTxType(rec.type),
-            String(rec.amount),
-            formatCurrency(rec.amount),
-            rec.description,
-          ]
-            .join(' ')
-            .toLowerCase();
-          return haystack.indexOf(searchTerm) !== -1;
-        });
+        var matched = recordsList
+          .filter(function (rec) {
+            if (!searchTerm) return true;
+            var haystack = [
+              rec.id,
+              rec.timestamp,
+              normalizeTxType(rec.type),
+              String(rec.amount),
+              formatCurrency(rec.amount),
+              rec.description,
+            ]
+              .join(' ')
+              .toLowerCase();
+            return haystack.indexOf(searchTerm) !== -1;
+          })
+          .slice()
+          .sort(compareRecordsNewestFirst);
 
         var paged = paginateItems(matched, limitRaw, pageRaw);
 
         var rowsHtml = '';
         if (paged.slice.length === 0) {
-          rowsHtml =
-            '<tr><td colspan="7" class="py-10 text-center text-slate-500 dark:text-slate-400">' +
-            (searchTerm
-              ? 'No transactions match "' + escapeHtml(searchRaw) + '".'
-              : 'No bank records available for this filter. Paste a CSV above to import transactions.') +
-            '</td></tr>';
+          rowsHtml = searchTerm
+            ? '<tr><td colspan="7" class="py-10 text-center text-slate-400">No transactions match "' + escapeHtml(searchRaw) + '".</td></tr>'
+            : '';
         } else {
           rowsHtml = paged.slice
             .map(function (rec) {
@@ -1779,41 +1978,41 @@
               var isEditing = state.editingId === rec.id;
               var isDeposit = displayType === 'DEPOSIT';
               var badgeClass = isDeposit
-                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                : 'bg-rose-500/15 text-rose-700 dark:text-rose-400';
+                ? 'bg-emerald-500/15 text-emerald-400'
+                : 'bg-[#ff2a2a]/15 bright-red-num';
               var amountColorClass = isDeposit
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-rose-600 dark:text-rose-400';
+                ? 'text-emerald-400'
+                : 'bright-red-num';
 
               var amountCell = isEditing
                 ? '<div class="inline-flex items-center justify-end gap-1.5">' +
                   '<input id="edit-amount-input" type="number" step="0.01" min="0" value="' +
                   escapeHtml(state.editAmountValue) +
-                  '" class="w-24 rounded-lg border border-indigo-500 bg-white dark:bg-slate-950 px-2 py-1 text-right text-xs" />' +
+                  '" class="w-24 rounded-lg border border-indigo-500 bg-slate-950 px-2 py-1 text-right text-xs" />' +
                   '<button type="button" data-action="save-edit" data-id="' +
                   escapeHtml(rec.id) +
                   '" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium">Save</button>' +
-                  '<button type="button" data-action="cancel-edit" class="px-2 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-xs font-medium">Cancel</button>' +
+                  '<button type="button" data-action="cancel-edit" class="px-2 py-1 rounded-lg bg-slate-700 text-xs font-medium">Cancel</button>' +
                   '</div>'
                 : '<span class="font-normal ' + amountColorClass + '">' + escapeHtml(formatCurrency(rec.amount)) + '</span>';
 
               var tagsHtml = rec.meta.deliveryBy
-                ? '<div class="mt-1 flex flex-wrap gap-1.5"><span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">Delivery by: ' +
+                ? '<div class="mt-1 flex flex-wrap gap-1.5"><span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400">Delivery by: ' +
                   escapeHtml(rec.meta.deliveryBy) +
                   '</span></div>'
                 : '';
 
               return (
-                '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">' +
+                '<tr class="hover:bg-slate-800/40 transition-colors">' +
                 '<td class="py-3 px-4 text-xs font-normal whitespace-nowrap">' + escapeHtml(rec.id) + '</td>' +
-                '<td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">' + escapeHtml(rec.timestamp) + '</td>' +
+                '<td class="py-3 px-4 text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(rec.timestamp) + '</td>' +
                 '<td class="py-3 px-4 whitespace-nowrap"><span class="inline-flex items-center uppercase px-2.5 py-0.5 rounded-full text-xs font-medium ' +
                 badgeClass +
                 '">' +
                 escapeHtml(displayType) +
                 '</span></td>' +
                 '<td class="py-3 px-4 text-right whitespace-nowrap">' + amountCell + '</td>' +
-                '<td class="py-3 px-4 max-w-md"><div class="text-slate-800 dark:text-slate-200">' +
+                '<td class="py-3 px-4 max-w-md"><div class="text-slate-200">' +
                 escapeHtml(rec.description) +
                 '</div>' +
                 tagsHtml +
@@ -1821,9 +2020,9 @@
                 '<td class="py-3 px-4 text-right font-normal whitespace-nowrap">' + escapeHtml(formatCurrency(rec.newBalance)) + '</td>' +
                 '<td class="py-3 px-4 text-right whitespace-nowrap"><div class="inline-flex items-center gap-2">' +
                 '<button type="button" data-action="start-edit" data-id="' + escapeHtml(rec.id) +
-                '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">EDIT</button>' +
+                '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase border border-slate-700 hover:bg-slate-800">EDIT</button>' +
                 '<button type="button" data-action="request-delete-row" data-id="' + escapeHtml(rec.id) +
-                '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-500/10">DELETE</button>' +
+                '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase bright-red-num border border-[#ff2a2a]/35 hover:bg-[#ff2a2a]/10">DELETE</button>' +
                 '</div></td>' +
                 '</tr>'
               );
@@ -1849,7 +2048,12 @@
           nextAction: 'rec-next-page',
           page: recBuilt.page,
           totalPages: recBuilt.totalPages,
-          countLabel: recBuilt.totalMatched + ' record' + (recBuilt.totalMatched === 1 ? '' : 's'),
+          countLabel: '',
+          bgColor: '#170D09',
+          controlStyle: {
+            bgColor: '#36211A',
+            borderColor: '#f05e1b',
+          },
         });
       }
 
@@ -1863,8 +2067,8 @@
         var pm = data.periodMetrics;
         var monthlyCashFlowColorClass =
           pm.monthlyCashFlow >= 0
-            ? 'text-emerald-600 dark:text-emerald-400'
-            : 'text-rose-600 dark:text-rose-400';
+            ? 'text-emerald-400'
+            : 'bright-red-num';
 
         var allMonthsSelected = Boolean(state.monthlyAllMonths);
         var allYearsSelected = Boolean(state.monthlyAllYears);
@@ -1889,10 +2093,10 @@
 
         var monthlyCardsHtml =
           '<section class="grid-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">' +
-          renderMetricCard(periodPrefix + ' Deposit', formatCurrency(pm.monthlyDeposit), false, 'text-emerald-600 dark:text-emerald-400') +
-          renderMetricCard(periodPrefix + ' Withdraw', formatCurrency(pm.monthlyWithdraw), false, 'text-rose-600 dark:text-rose-400') +
-          renderMetricCard(periodPrefix + ' Tips', formatCurrency(pm.monthlyTips), false, 'text-purple-600 dark:text-purple-400') +
-          renderMetricCard(periodPrefix + ' DoCL Fees', formatCurrency(pm.monthlyDoclFees), false, 'text-rose-600 dark:text-rose-400') +
+          renderMetricCard(periodPrefix + ' Deposit', formatCurrency(pm.monthlyDeposit), false, 'text-emerald-400') +
+          renderMetricCard(periodPrefix + ' Withdraw', formatCurrency(pm.monthlyWithdraw), false, 'bright-red-num') +
+          renderMetricCard(periodPrefix + ' Tips', formatCurrency(pm.monthlyTips), false, 'text-purple-400') +
+          renderMetricCard(periodPrefix + ' DoCL Fees', formatCurrency(pm.monthlyDoclFees), false, 'bright-red-num') +
           renderMetricCard(periodPrefix + ' Cash Flow', formatCurrency(pm.monthlyCashFlow), true, monthlyCashFlowColorClass) +
           '</section>';
 
@@ -1906,8 +2110,17 @@
         );
         state.empSummaryPage = empSummaryBuilt.page;
 
-        var empTableHeaderHtml =
-          '<tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">' +
+        var topSellersHeaderHtml =
+          '<tr style="background-color: #170D09;" class="border-b border-slate-800 bg-slate-950/50 text-xs uppercase tracking-wider text-slate-400">' +
+          '<th class="py-3 px-4 font-semibold">Name</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Sale Amount</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Tips</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Sale Count</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Deliveries</th>' +
+          '</tr>';
+
+        var empSummaryHeaderHtml =
+          '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
           '<th class="py-3 px-4 font-semibold">Name</th>' +
           '<th class="py-3 px-4 font-semibold text-center">Total Sale Amount</th>' +
           '<th class="py-3 px-4 font-semibold text-center">Total Tips</th>' +
@@ -1917,11 +2130,11 @@
 
         return (
           '<div class="space-y-8">' +
-          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-5">' +
+          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-5" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div><h2 class="text-lg font-semibold uppercase">OVERVIEW</h2></div>' +
           '<div class="space-y-2.5">' +
           '<div class="flex flex-wrap items-center gap-2 text-xs">' +
-          '<span class="font-medium uppercase text-slate-500 dark:text-slate-400">MONTHS:</span>' +
+          '<span class="font-medium uppercase text-slate-400">MONTHS:</span>' +
           renderSegmentedButtons(
             monthItems,
             function (item) {
@@ -1931,11 +2144,12 @@
             },
             function (item) {
               return 'data-action="set-monthly-month" data-month="' + escapeHtml(item.value) + '"';
-            }
+            },
+            '#36211A'
           ) +
           '</div>' +
           '<div class="flex flex-wrap items-center gap-2 text-xs">' +
-          '<span class="font-medium uppercase text-slate-500 dark:text-slate-400">YEARS:</span>' +
+          '<span class="font-medium uppercase text-slate-400">YEARS:</span>' +
           renderSegmentedButtons(
             yearItems,
             function (item) {
@@ -1945,13 +2159,14 @@
             },
             function (item) {
               return 'data-action="set-monthly-year" data-year="' + escapeHtml(item.value) + '"';
-            }
+            },
+            '#36211A'
           ) +
           '</div>' +
           '</div>' +
           monthlyCardsHtml +
           '</section>' +
-          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
           '<div><h2 class="text-base font-semibold uppercase">TOP 5 SELLERS</h2></div>' +
           '<div class="flex flex-wrap items-center gap-3">' +
@@ -1967,19 +2182,19 @@
           ) +
           '</div>' +
           '</div>' +
-          '<div class="table-outer overflow-hidden">' +
-          '<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead>' +
-          empTableHeaderHtml +
-          '</thead><tbody id="top-sellers-tbody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70 text-sm">' +
+          '<div class="table-outer overflow-hidden" style="background-color: #36211A; border-color: #f05e1b;">' +
+          '<div class="table-scroll"><table class="top-sellers-table w-full text-left border-collapse" style="background-color: #36211A;"><thead>' +
+          topSellersHeaderHtml +
+          '</thead><tbody id="top-sellers-tbody" class="divide-y divide-slate-800/70 text-sm" style="background-color: #36211A;">' +
           topSellersRowsHtml +
           '</tbody></table></div></div></section>' +
-          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
           '<div><h2 class="text-base font-semibold uppercase">EMPLOYEE STATISTICS</h2></div>' +
           '<div class="flex flex-wrap items-center gap-3">' +
           '<input id="employee-search-input" type="search" value="' +
           escapeHtml(state.employeeSearch) +
-          '" placeholder="Search" class="w-48 sm:w-56 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
+          '" placeholder="Search" style="background-color: #36211A;" class="w-48 sm:w-56 rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
           renderModeSwitcher(
             'emp',
             state.empSummaryMode,
@@ -1991,15 +2206,12 @@
             'emp-summary-month-select'
           ) +
           renderLimitSelect('employee-summary-limit-select', currentEmpLimit, 'Rows per page') +
-          '<span id="employee-summary-count-label" class="text-xs text-slate-500 dark:text-slate-400">' +
-          empSummaryBuilt.count + ' employee' + (empSummaryBuilt.count === 1 ? '' : 's') +
-          '</span>' +
           '</div>' +
           '</div>' +
-          '<div class="table-outer overflow-hidden">' +
-          '<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead>' +
-          empTableHeaderHtml +
-          '</thead><tbody id="employee-summary-tbody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70 text-sm">' +
+          '<div class="table-outer overflow-hidden" style="background-color: #36211A; border-color: #f05e1b;">' +
+          '<div class="table-scroll"><table class="dashboard-stats-table w-full text-left border-collapse" style="background-color: #36211A;"><thead>' +
+          empSummaryHeaderHtml +
+          '</thead><tbody id="employee-summary-tbody" class="divide-y divide-slate-800/70 text-sm" style="background-color: #36211A;">' +
           empSummaryBuilt.html +
           '</tbody></table></div>' +
           renderEmployeeSummaryPaginationHtml(empSummaryBuilt) +
@@ -2025,8 +2237,8 @@
           statusHtml =
             '<span class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-medium ' +
             (isError
-              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400') +
+              ? 'bg-[#ff2a2a]/15 bright-red-num'
+              : 'bg-emerald-500/15 text-emerald-400') +
             '">' +
             escapeHtml(state.employeeInfoStatus.message) +
             '</span>';
@@ -2036,21 +2248,24 @@
           ? 'Last synced: ' + state.employeeFormLastSync
           : 'Not synced yet';
 
+        var hasFormResponses = Array.isArray(state.employeeFormRows) && state.employeeFormRows.length > 0;
+        var clearResponsesLocked = !hasFormResponses;
+
         return (
           '<div class="space-y-8">' +
-          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div>' +
           '<h2 class="text-base font-semibold uppercase">EMPLOYEE INFO</h2>' +
-          '<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">' +
+          '<p class="mt-1 text-xs text-slate-400">' +
           escapeHtml(lastSyncLabel) +
           '</p>' +
           '</div>' +
           '<form id="employee-form-link-form" class="space-y-3">' +
           '<div class="space-y-1">' +
-          '<label for="employee-form-csv-url" class="block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Published Google Sheets Responses CSV URL</label>' +
+          '<label for="employee-form-csv-url" class="block text-xs font-medium uppercase text-slate-400">Published Google Sheets Responses CSV URL</label>' +
           '<input id="employee-form-csv-url" type="url" value="' +
           escapeHtml(state.employeeFormUrl) +
-          '" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm" />' +
+          '" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" style="background-color: #36211A; border-color: #f05e1b;" class="app-select w-full rounded-xl border border-[#f05e1b] px-3.5 py-2 text-sm" />' +
           '</div>' +
           '<div class="flex flex-wrap items-center justify-between gap-3 pt-1">' +
           '<div class="flex flex-wrap items-center gap-3">' +
@@ -2059,43 +2274,36 @@
           ' class="px-4 py-2 rounded-xl bg-[#f05e1b] text-black text-sm font-medium uppercase shadow-sm disabled:opacity-50">' +
           (state.employeeInfoSyncing ? 'SYNCING...' : 'SYNC NOW') +
           '</button>' +
-          '<label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 cursor-pointer select-none">' +
+          '<label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-300 cursor-pointer select-none">' +
           '<input id="employee-form-autosync-toggle" type="checkbox" ' +
           (state.employeeFormAutoSync ? 'checked' : '') +
-          ' class="rounded border-slate-300 dark:border-slate-700" />' +
+          ' class="rounded border-slate-700" />' +
           '<span>Auto-Sync every 60s</span>' +
           '</label>' +
           '</div>' +
           statusHtml +
           '</div>' +
           '</form>' +
-          '<details class="pt-2 border-t border-slate-200/70 dark:border-slate-800/70">' +
-          '<summary class="text-xs font-medium uppercase text-slate-500 dark:text-slate-400 cursor-pointer select-none">PASTE FORM RESPONSES CSV MANUALLY</summary>' +
-          '<div class="mt-3 space-y-2.5">' +
-          '<textarea id="employee-info-csv-paste" rows="3" placeholder="Paste Google Form responses CSV rows here..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm">' +
-          escapeHtml(state.employeeInfoCsvPaste) +
-          '</textarea>' +
-          '<button type="button" data-action="empinfo-apply-pasted-csv" class="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium uppercase transition-colors">LOAD PASTED CSV</button>' +
-          '</div>' +
-          '</details>' +
           '</section>' +
-          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
           '<div><h2 class="text-base font-semibold uppercase">EMPLOYEE INFORMATION</h2></div>' +
           '<div class="flex flex-wrap items-center gap-3">' +
           '<input id="employee-info-search-input" type="search" value="' +
           escapeHtml(state.employeeInfoSearch) +
-          '" placeholder="Search" class="w-48 sm:w-56 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
+          '" placeholder="Search" style="background-color: #36211A;" class="w-48 sm:w-56 rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
           renderLimitSelect('employee-info-limit-select', currentInfoLimit, 'Rows per page') +
           '<button type="button" ' +
-          (state.employeeFormRows.length === 0 ? 'disabled' : '') +
-          ' data-action="empinfo-clear-responses" class="px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase text-rose-600 dark:text-rose-400 border border-rose-500/35 hover:bg-rose-500/10 disabled:opacity-35 disabled:cursor-not-allowed transition-colors">CLEAR RESPONSES</button>' +
+          getNoDataButtonAttrs(clearResponsesLocked) +
+          ' data-action="empinfo-clear-responses" style="background-color: #36211A;" class="' +
+          escapeHtml(getNoDataButtonClass('px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase bright-red-num border border-[#ff2a2a]/40 hover:bg-[#ff2a2a]/10 transition-colors', clearResponsesLocked)) +
+          '">CLEAR RESPONSES</button>' +
           '</div>' +
           '</div>' +
-          '<div class="table-outer overflow-hidden">' +
-          '<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead>' +
+          '<div class="table-outer overflow-hidden" style="background-color: #36211A; border-color: #f05e1b;">' +
+          '<div class="table-scroll"><table style="background-color: #36211A;" class="w-full text-left border-collapse"><thead>' +
           infoBuilt.theadHtml +
-          '</thead><tbody id="employee-info-tbody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70 text-sm">' +
+          '</thead><tbody id="employee-info-tbody" class="divide-y divide-slate-800/70 text-sm">' +
           infoBuilt.tbodyHtml +
           '</tbody></table></div>' +
           renderEmployeeInfoPaginationHtml(infoBuilt) +
@@ -2111,15 +2319,15 @@
           (dialogId ? ' id="' + escapeHtml(dialogId) + '"' : '') +
           ' role="dialog" aria-modal="true" aria-labelledby="' +
           escapeHtml(titleId) +
-          '" class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl space-y-4">' +
+          '" class="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl space-y-4">' +
           '<h3 id="' +
           escapeHtml(titleId) +
-          '" class="text-lg font-semibold text-slate-900 dark:text-slate-100">' +
+          '" class="text-lg font-semibold text-slate-100">' +
           escapeHtml(title) +
           '</h3>' +
           bodyHtml +
           '<div class="flex items-center justify-end gap-2.5 pt-2">' +
-          '<button type="button" data-action="cancel-confirm-modal" class="px-4 py-2 rounded-xl text-sm font-medium border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Cancel</button>' +
+          '<button type="button" data-action="cancel-confirm-modal" class="px-4 py-2 rounded-xl text-sm font-medium border border-slate-700 bg-slate-900 hover:bg-slate-800 transition-colors">Cancel</button>' +
           footerHtml +
           '</div></div></div>'
         );
@@ -2174,17 +2382,17 @@
             'edit-roster-position-modal',
             'edit-roster-position-title',
             'Edit Employee Position',
-            '<p class="text-sm text-slate-600 dark:text-slate-300">Select an employee from the roster to change only their position:</p>' +
+            '<p class="text-sm text-slate-300">Select an employee from the roster to change only their position:</p>' +
               '<div class="space-y-3">' +
               '<div class="space-y-1.5">' +
-              '<label for="edit-roster-position-employee-select" class="block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Rostered Employee</label>' +
-              '<select id="edit-roster-position-employee-select" class="app-select w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm">' +
+              '<label for="edit-roster-position-employee-select" class="block text-xs font-medium uppercase text-slate-400">Rostered Employee</label>' +
+              '<select id="edit-roster-position-employee-select" class="app-select w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm">' +
               editEmpOptionsHtml +
               '</select>' +
               '</div>' +
               '<div class="space-y-1.5">' +
-              '<label for="edit-roster-position-role-select" class="block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Position</label>' +
-              '<select id="edit-roster-position-role-select" class="app-select w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm">' +
+              '<label for="edit-roster-position-role-select" class="block text-xs font-medium uppercase text-slate-400">Position</label>' +
+              '<select id="edit-roster-position-role-select" class="app-select w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm">' +
               posOptionsHtml +
               '</select>' +
               '</div>' +
@@ -2215,14 +2423,14 @@
             'remove-roster-picker-modal',
             'confirm-modal-title',
             'Remove Employee from Roster',
-            '<p class="text-sm text-slate-600 dark:text-slate-300">Select which employee currently added to the roster you want to remove:</p>' +
+            '<p class="text-sm text-slate-300">Select which employee currently added to the roster you want to remove:</p>' +
               '<div class="space-y-1.5">' +
-              '<label for="remove-roster-employee-select" class="block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Rostered Employee</label>' +
-              '<select id="remove-roster-employee-select" class="app-select w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm">' +
+              '<label for="remove-roster-employee-select" class="block text-xs font-medium uppercase text-slate-400">Rostered Employee</label>' +
+              '<select id="remove-roster-employee-select" class="app-select w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm">' +
               pickerOptionsHtml +
               '</select>' +
               '</div>',
-            '<button type="button" data-action="confirm-remove-selected-roster-member" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors shadow-sm">Remove</button>'
+            '<button type="button" data-action="confirm-remove-selected-roster-member" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] hover:bg-[#ff4747] text-white transition-colors shadow-sm">Remove</button>'
           );
         }
 
@@ -2258,10 +2466,10 @@
           '',
           'confirm-modal-title',
           modalTitle,
-          '<p class="text-sm text-slate-600 dark:text-slate-300">' + escapeHtml(modalMessage) + '</p>',
+          '<p class="text-sm text-slate-300">' + escapeHtml(modalMessage) + '</p>',
           '<button type="button" data-action="' +
             escapeHtml(confirmAction) +
-            '" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors shadow-sm">' +
+            '" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] hover:bg-[#ff4747] text-white transition-colors shadow-sm">' +
             escapeHtml(confirmLabel) +
             '</button>'
         );
@@ -2269,6 +2477,7 @@
 
       function renderRecordsView(data) {
         var allRows = data.recordsWithBalance;
+        var clearRecordsLocked = allRows.length === 0;
         var currentLimit = sanitizeRecordLimit(state.recordsLimit);
         var built = buildBankRecordsPageData(
           data.periodFilteredRecords,
@@ -2282,40 +2491,74 @@
         if (state.importReport) {
           var errs = (state.importReport.errors || [])
             .map(function (err) {
-              return '<span class="text-rose-500 font-medium">' + escapeHtml(err) + '</span>';
+              return '<span class="bright-red-num font-medium">' + escapeHtml(err) + '</span>';
             })
             .join('');
           reportHtml =
             '<div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm">' +
-            '<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-medium">Added: ' +
+            '<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-medium">Added: ' +
             state.importReport.added +
             '</span>' +
-            '<span class="px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">Skipped duplicates: ' +
+            '<span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-medium">Skipped duplicates: ' +
             state.importReport.skipped +
             '</span>' +
             errs +
             '</div>';
         }
 
+        var manualFeedbackHtml = '';
+        if (state.manualTxFeedback) {
+          var isManualErr = state.manualTxFeedback.type === 'error';
+          manualFeedbackHtml =
+            '<span class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-medium ' +
+            (isManualErr
+              ? 'bg-[#ff2a2a]/15 bright-red-num'
+              : 'bg-emerald-500/15 text-emerald-400') +
+            '">' +
+            escapeHtml(state.manualTxFeedback.message) +
+            '</span>';
+        }
+
+        var activeManualType = normalizeTxType(state.manualTxType);
+
         return (
           '<div class="space-y-8">' +
-          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6">' +
+          '<section class="card section-shadow rounded-2xl p-5 sm:p-6" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div class="mb-3"><h2 class="text-base font-semibold uppercase">IMPORT CSV</h2></div>' +
           '<form id="csv-import-form" class="space-y-3">' +
-          '<textarea id="csv-textarea" rows="4" placeholder="Paste CSV" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm">' +
+          '<textarea id="csv-textarea" rows="4" placeholder="Paste CSV" style="background-color: #36211A;" class="w-full rounded-xl border border-[#f05e1b] bg-slate-950 px-3.5 py-2.5 text-sm">' +
           escapeHtml(state.csvText) +
           '</textarea>' +
           '<div class="flex flex-wrap items-center justify-between gap-3">' +
+          '<div class="flex flex-wrap items-center gap-2">' +
           '<button type="submit" class="px-4 py-2 rounded-xl bg-[#f05e1b] text-black text-sm font-medium uppercase shadow-sm">IMPORT CSV</button>' +
+          '<label for="manual-tx-type-select" class="sr-only">Transaction Type</label>' +
+          '<select id="manual-tx-type-select" style="background-color: #36211A;" class="app-select rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-2 text-xs sm:text-sm font-medium">' +
+          '<option value="DEPOSIT"' + (activeManualType === 'DEPOSIT' ? ' selected' : '') + '>DEPOSIT</option>' +
+          '<option value="WITHDRAW"' + (activeManualType === 'WITHDRAW' ? ' selected' : '') + '>WITHDRAW</option>' +
+          '</select>' +
+          '<label for="manual-tx-amount-input" class="sr-only">Amount</label>' +
+          '<input id="manual-tx-amount-input" type="number" step="0.01" min="0.01" value="' +
+          escapeHtml(state.manualTxAmount) +
+          '" placeholder="Amount" style="background-color: #36211A;" class="w-28 sm:w-32 rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-2 text-xs sm:text-sm" />' +
+          '<label for="manual-tx-desc-input" class="sr-only">Description</label>' +
+          '<input id="manual-tx-desc-input" type="text" value="' +
+          escapeHtml(state.manualTxDescription) +
+          '" placeholder="Description" style="background-color: #36211A;" class="w-48 sm:w-64 rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-2 text-xs sm:text-sm" />' +
+          '<button type="button" data-action="add-manual-tx" class="px-4 py-2 rounded-xl bg-[#f05e1b] text-black text-sm font-medium uppercase shadow-sm">ADD</button>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+          manualFeedbackHtml +
           reportHtml +
+          '</div>' +
           '</div></form></section>' +
-          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">' +
           '<div><h2 class="text-base font-semibold uppercase">BANK RECORDS</h2></div>' +
           '<div class="flex flex-wrap items-center gap-3">' +
           '<input id="bank-records-search-input" type="search" value="' +
           escapeHtml(state.recordsSearch) +
-          '" placeholder="Search" class="w-48 sm:w-56 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
+          '" placeholder="Search" style="background-color: #36211A;" class="w-48 sm:w-56 rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
           renderTypeSwitcher(state.recordsTypeFilter) +
           renderModeSwitcher(
             'rec',
@@ -2329,12 +2572,14 @@
           ) +
           renderLimitSelect('bank-records-limit-select', currentLimit, 'Rows to show') +
           '<button type="button" ' +
-          (allRows.length === 0 ? 'disabled' : '') +
-          ' data-action="request-clear-records" class="px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase text-rose-600 dark:text-rose-400 border border-rose-500/35 hover:bg-rose-500/10 disabled:opacity-35 disabled:cursor-not-allowed transition-colors">CLEAR RECORDS</button>' +
+          getNoDataButtonAttrs(clearRecordsLocked) +
+          ' data-action="request-clear-records" style="background-color: #36211A;" class="' +
+          escapeHtml(getNoDataButtonClass('px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase bright-red-num border border-[#ff2a2a]/40 hover:bg-[#ff2a2a]/10 transition-colors', clearRecordsLocked)) +
+          '">CLEAR RECORDS</button>' +
           '</div></div>' +
-          '<div class="table-outer overflow-hidden">' +
-          '<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead>' +
-          '<tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">' +
+          '<div class="table-outer overflow-hidden" style="background-color: #36211A; border-color: #f05e1b;">' +
+          '<div class="table-scroll"><table style="background-color: #36211A;" class="w-full text-left border-collapse"><thead>' +
+          '<tr style="background-color: #170D09;" class="border-b border-slate-800 bg-slate-950/50 text-xs uppercase tracking-wider text-slate-400">' +
           '<th class="py-3 px-4 font-semibold">Transaction ID</th>' +
           '<th class="py-3 px-4 font-semibold">Timestamp</th>' +
           '<th class="py-3 px-4 font-semibold">Type</th>' +
@@ -2342,7 +2587,7 @@
           '<th class="py-3 px-4 font-semibold">Description</th>' +
           '<th class="py-3 px-4 font-semibold text-right">New Balance</th>' +
           '<th class="py-3 px-4 font-semibold text-right">Actions</th>' +
-          '</tr></thead><tbody id="bank-records-tbody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70 text-sm">' +
+          '</tr></thead><tbody id="bank-records-tbody" class="divide-y divide-slate-800/70 text-sm">' +
           built.html +
           '</tbody></table></div>' +
           renderBankRecordsPaginationHtml(built) +
@@ -2354,9 +2599,10 @@
       function renderTipsView(data) {
         var ledger = data.tipsLedger;
         var totalOwedTips = data.totalOwedTips;
+        var processAllLocked = totalOwedTips <= 0;
 
         var tipsRowsHtml = ledger.length === 0
-          ? '<tr><td colspan="6" class="py-10 text-center font-bold uppercase text-slate-500 dark:text-slate-400">NO UNPAID TIPS RIGHT NOW</td></tr>'
+          ? ''
           : ledger
               .map(function (row) {
                 var isEditingOwed = state.editingOwedPerson === row.personKey;
@@ -2364,57 +2610,52 @@
                   ? '<div class="inline-flex items-center justify-end gap-1.5">' +
                     '<input id="edit-owed-input" type="number" step="0.01" min="0" value="' +
                     escapeHtml(state.editOwedValue) +
-                    '" class="w-24 rounded-lg border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2 py-1 text-right text-xs" />' +
+                    '" class="w-24 rounded-lg border border-slate-600 bg-slate-950 text-slate-100 px-2 py-1 text-right text-xs" />' +
                     '<button type="button" data-action="save-owed" data-person="' +
                     escapeHtml(row.personKey) +
-                    '" class="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium">Save</button>' +
-                    '<button type="button" data-action="cancel-owed" class="px-2 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-xs font-medium">Cancel</button>' +
+                    '" class="px-2 py-1 rounded-lg bg-[#ff2a2a] hover:bg-[#ff4747] text-white text-xs font-medium">Save</button>' +
+                    '<button type="button" data-action="cancel-owed" class="px-2 py-1 rounded-lg bg-slate-700 text-xs font-medium">Cancel</button>' +
                     '</div>'
                   : '<div class="inline-flex items-center justify-end gap-2">' +
-                    '<span class="inline-block px-2.5 py-0.5 rounded-lg font-normal bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/40">' +
+                    '<span class="inline-block px-2.5 py-0.5 rounded-lg font-semibold bg-[#ff2a2a]/20 bright-red-num border border-[#ff2a2a]/50">' +
                     escapeHtml(formatCurrency(row.owed)) +
                     '</span>' +
                     '<button type="button" data-action="start-owed-edit" data-person="' +
                     escapeHtml(row.personKey) +
-                    '" class="px-2 py-0.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Edit Owed</button>' +
+                    '" class="px-2 py-0.5 rounded-lg text-xs font-medium border border-slate-700 hover:bg-slate-800">Edit Owed</button>' +
                     '</div>';
 
                 return (
-                  '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">' +
+                  '<tr class="hover:bg-slate-800/40 transition-colors">' +
                   '<td class="py-3.5 px-5 font-semibold">' + escapeHtml(row.person) + '</td>' +
-                  '<td class="py-3.5 px-5 text-right font-normal text-slate-600 dark:text-slate-300">' + row.transactionCount + '</td>' +
-                  '<td class="py-3.5 px-5 text-right font-normal text-slate-600 dark:text-slate-300">' + escapeHtml(formatCurrency(row.fromRecords)) + '</td>' +
                   '<td class="py-3.5 px-5 text-right">' + owedCell + '</td>' +
-                  '<td class="py-3.5 px-5 text-xs text-slate-500 dark:text-slate-400">' + escapeHtml(row.lastProcessedAt || 'Never') + '</td>' +
+                  '<td class="py-3.5 px-5 text-xs text-slate-400">' + escapeHtml(row.lastProcessedAt || 'Never') + '</td>' +
                   '<td class="py-3.5 px-5 text-right"><button type="button" data-action="process-person" data-person="' +
                   escapeHtml(row.personKey) +
-                  '" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors">Process Payout</button></td>' +
+                  '" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#ff2a2a] hover:bg-[#ff4747] text-white transition-colors">Process Payout</button></td>' +
                   '</tr>'
                 );
               })
               .join('');
 
         return (
-          '<section class="card section-shadow rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">' +
+          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
           '<div><h2 class="text-lg font-semibold uppercase">TIPS</h2></div>' +
-          '<div class="flex flex-wrap items-center gap-3"><div class="inline-flex items-baseline gap-2"><span class="text-xs font-medium uppercase text-slate-500 dark:text-slate-400">TOTAL UNPAID TIPS:</span>' +
-          '<span class="text-xs font-normal text-rose-600 dark:text-rose-400">' +
-          escapeHtml(formatUnpaidTotalTips(totalOwedTips)) +
-          '</span></div>' +
+          '<div class="flex flex-wrap items-center gap-3">' +
           '<button type="button" ' +
-          (totalOwedTips <= 0 ? 'disabled' : '') +
-          ' data-action="process-all" class="px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase text-rose-600 dark:text-rose-400 border border-rose-500/35 hover:bg-rose-500/10 disabled:opacity-35 disabled:cursor-not-allowed transition-colors">PROCESS ALL</button></div></div>' +
-          '<div class="table-outer overflow-hidden">' +
-          '<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead>' +
-          '<tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">' +
+          getNoDataButtonAttrs(processAllLocked) +
+          ' data-action="process-all" style="background-color: #36211A;" class="' +
+          escapeHtml(getNoDataButtonClass('px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase bright-red-num border border-[#ff2a2a]/40 hover:bg-[#ff2a2a]/10 transition-colors', processAllLocked)) +
+          '">PROCESS ALL</button></div></div>' +
+          '<div class="table-outer overflow-hidden" style="background-color: #36211A; border-color: #f05e1b;">' +
+          '<div class="table-scroll"><table style="background-color: #36211A;" class="w-full text-left border-collapse"><thead>' +
+          '<tr style="background-color: #170D09;" class="border-b border-slate-800 bg-slate-950/50 text-xs uppercase tracking-wider text-slate-400">' +
           '<th class="py-3 px-5 font-semibold">Sale By</th>' +
-          '<th class="py-3 px-5 font-semibold text-right">Matched Records</th>' +
-          '<th class="py-3 px-5 font-semibold text-right">Total Tips ($)</th>' +
           '<th class="py-3 px-5 font-semibold text-right">Amount Owed</th>' +
           '<th class="py-3 px-5 font-semibold">Last Processed</th>' +
           '<th class="py-3 px-5 font-semibold text-right">Action</th>' +
-          '</tr></thead><tbody id="tips-ledger-tbody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70 text-sm">' +
+          '</tr></thead><tbody id="tips-ledger-tbody" class="divide-y divide-slate-800/70 text-sm">' +
           tipsRowsHtml +
           '</tbody></table></div></div></section>'
         );
@@ -2445,30 +2686,23 @@
             '" class="px-3.5 py-1.5 rounded-lg text-sm font-medium uppercase transition-all ' +
             (isActive
               ? 'bg-[#f05e1b] text-black shadow-sm'
-              : 'text-slate-600 dark:text-slate-400') +
+              : 'text-slate-400') +
             '">' +
             escapeHtml(tab.label) +
             '</button>'
           );
         }).join('');
 
-        var modeBtnLabel = state.darkMode
-          ? '<span class="text-rose-400">☀</span><span class="hidden sm:inline">Light Mode</span>'
-          : '<span class="text-indigo-600">☾</span><span class="hidden sm:inline">Dark Mode</span>';
-
         document.getElementById('app').innerHTML =
-          '<div class="min-h-screen w-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">' +
-          '<header class="sticky top-0 z-20 w-full border-b border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md">' +
+          '<div class="min-h-screen w-full bg-[#171717] text-slate-100 transition-colors duration-200">' +
+          '<header class="sticky top-0 z-20 w-full border-b border-[#f05e1b] bg-[#170D09]">' +
           '<div class="header-inner w-full px-4 sm:px-6 lg:px-8">' +
-          '<div class="header-brand"><h1 class="text-base sm:text-lg font-semibold tracking-tight whitespace-nowrap">HABIBI BAR &amp; GRILL</h1></div>' +
+          '<div class="header-brand"></div>' +
           '<div class="header-nav-wrap w-full lg:w-auto flex justify-center order-3 lg:order-none">' +
-          '<nav class="period-switcher flex flex-wrap justify-center items-center gap-1 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 p-1 rounded-xl">' +
+          '<nav style="background-color: #261813;" class="period-switcher flex flex-wrap justify-center items-center gap-1 bg-slate-800 border border-[#f05e1b] p-1 rounded-xl">' +
           navHtml +
           '</nav></div>' +
-          '<div class="header-actions">' +
-          '<button type="button" data-action="toggle-theme" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap">' +
-          modeBtnLabel +
-          '</button></div></div></header>' +
+          '<div class="header-actions"></div></div></header>' +
           '<main class="wrap w-full px-4 sm:px-6 lg:px-8 py-8">' +
           bodyContent +
           '</main>' +
@@ -2483,6 +2717,34 @@
         if (el) el.outerHTML = newHtml;
       }
 
+      function getEmployeeInfoTotalPages() {
+        return buildEmployeeInfoPageData(
+          state.employeeFormHeaders,
+          state.employeeFormRows,
+          state.employeeInfoSearch,
+          state.employeeInfoLimit,
+          state.employeeInfoPage
+        ).totalPages;
+      }
+
+      function getEmployeeSummaryTotalPages() {
+        return buildEmployeeSummaryPageData(
+          computeData().employeesSummaryList,
+          state.employeeSearch,
+          state.empSummaryLimit,
+          state.empSummaryPage
+        ).totalPages;
+      }
+
+      function getBankRecordsTotalPages() {
+        return buildBankRecordsPageData(
+          computeData().periodFilteredRecords,
+          state.recordsSearch,
+          state.recordsLimit,
+          state.recordsPage
+        ).totalPages;
+      }
+
       function syncEmployeeSummaryView() {
         var data = computeData();
         var empBuilt = buildEmployeeSummaryPageData(
@@ -2495,11 +2757,6 @@
 
         var tbody = document.getElementById('employee-summary-tbody');
         if (tbody) tbody.innerHTML = empBuilt.html;
-
-        var countEl = document.getElementById('employee-summary-count-label');
-        if (countEl) {
-          countEl.textContent = empBuilt.count + ' employee' + (empBuilt.count === 1 ? '' : 's');
-        }
 
         replaceElementHtml('employee-summary-pagination', renderEmployeeSummaryPaginationHtml(empBuilt));
         bindPaginationInput('employee-summary-page-input', function () {
@@ -2520,7 +2777,7 @@
       }
 
       function addRosterMember() {
-        var availableNames = getAvailableEmployeeNamesForRoster(state.rosterNameInput, null);
+        var availableNames = getAvailableEmployeeNamesForRoster('', null);
         var selectedName = String(state.rosterNameInput || '').trim();
         if (!selectedName || availableNames.indexOf(selectedName) === -1) {
           setRosterFeedbackWithTimeout(
@@ -2564,6 +2821,7 @@
       }
 
       function saveRosterPositionChange() {
+        if (!Array.isArray(state.roster) || state.roster.length === 0) return;
         var empSelectEl = document.getElementById('edit-roster-position-employee-select');
         var posSelectEl = document.getElementById('edit-roster-position-role-select');
         var targetId = empSelectEl ? empSelectEl.value : state.editRosterPositionMemberId;
@@ -2703,12 +2961,10 @@
         state.employeeInfoStatus = {
           type: 'success',
           message:
-            'Synced ' +
+            'SYNCHED ' +
             parsed.rows.length +
-            ' response' +
-            (parsed.rows.length === 1 ? '' : 's') +
-            (sourceLabel ? ' (' + sourceLabel + ')' : '') +
-            '.',
+            ' RESPONSE' +
+            (parsed.rows.length === 1 ? '' : 'S'),
         };
         persistState();
         render();
@@ -2761,7 +3017,7 @@
               state.employeeInfoStatus = {
                 type: 'error',
                 message:
-                  'Could not fetch CSV. Ensure the Google Sheet tab is published to the web as CSV, or paste the CSV below.',
+                  'Could not fetch CSV. Ensure the Google Sheet tab is published to the web as CSV.',
               };
               render();
             }
@@ -2799,14 +3055,73 @@
         if (el) el.addEventListener('input', handler);
       }
 
+      function addManualTransaction() {
+        var typeSelectEl = document.getElementById('manual-tx-type-select');
+        var amountInputEl = document.getElementById('manual-tx-amount-input');
+        var descInputEl = document.getElementById('manual-tx-desc-input');
+
+        var rawType = typeSelectEl ? typeSelectEl.value : state.manualTxType;
+        var rawAmount = amountInputEl ? amountInputEl.value : state.manualTxAmount;
+        var rawDesc = descInputEl ? descInputEl.value : state.manualTxDescription;
+
+        state.manualTxType = normalizeTxType(rawType);
+        state.manualTxAmount = String(rawAmount || '');
+        state.manualTxDescription = String(rawDesc || '');
+
+        var parsedAmount = parseNum(state.manualTxAmount);
+        var trimmedDesc = state.manualTxDescription.trim();
+
+        if (parsedAmount === null || parsedAmount <= 0) {
+          state.manualTxFeedback = {
+            type: 'error',
+            message: 'Enter a valid amount greater than $0.00.',
+          };
+          render();
+          return;
+        }
+
+        if (!trimmedDesc) {
+          state.manualTxFeedback = {
+            type: 'error',
+            message: 'Enter a description.',
+          };
+          render();
+          return;
+        }
+
+        var existingIds = {};
+        state.records.forEach(function (r) {
+          if (r && r.id) existingIds[String(r.id).trim().toLowerCase()] = true;
+        });
+
+        var newId = generateTransactionId(existingIds);
+        var newRecord = {
+          id: newId,
+          timestamp: getNowTimestampString(),
+          type: state.manualTxType,
+          amount: Number(parsedAmount.toFixed(2)),
+          description: trimmedDesc,
+          csvNewBalance: null,
+        };
+
+        state.records.push(newRecord);
+        state.recordsPage = 1;
+        state.manualTxAmount = '';
+        state.manualTxDescription = '';
+        state.manualTxFeedback = {
+          type: 'success',
+          message: 'Added ' + newRecord.type + ' (' + newId + ').',
+        };
+        persistState();
+        render();
+      }
+
       function handleAction(action, id, person, rawYear, rawMonth) {
         var yearVal = parseInt(rawYear, 10);
         var monthVal = parseInt(rawMonth, 10);
 
-        if (action === 'toggle-theme') {
-          state.darkMode = !state.darkMode;
-          persistState();
-          render();
+        if (action === 'add-manual-tx') {
+          addManualTransaction();
         } else if (action.indexOf('tab-') === 0) {
           state.activeTab = action.slice(4);
           render();
@@ -2830,14 +3145,15 @@
             render();
           }
         } else if (action === 'confirm-remove-selected-roster-member') {
+          if (!Array.isArray(state.roster) || state.roster.length === 0) return;
           var selectEl = document.getElementById('remove-roster-employee-select');
           var chosenId = selectEl ? selectEl.value : state.removeRosterSelectedId;
           resetModalState();
           if (chosenId) {
             var removedPicked = state.roster.find(function (m) { return m.id === chosenId; });
             state.roster = state.roster.filter(function (m) { return m.id !== chosenId; });
+            state.rosterNameInput = '';
             if (removedPicked) {
-              if (!state.rosterNameInput) state.rosterNameInput = removedPicked.name;
               setRosterFeedbackWithTimeout('success', 'Removed ' + removedPicked.name + '.', 2000);
             }
             persistState();
@@ -2847,17 +3163,13 @@
           var deleteRosterId = state.pendingDeleteRosterId;
           resetModalState();
           if (deleteRosterId) {
-            var removedMember = state.roster.find(function (m) { return m.id === deleteRosterId; });
             state.roster = state.roster.filter(function (m) { return m.id !== deleteRosterId; });
-            if (removedMember && !state.rosterNameInput) {
-              state.rosterNameInput = removedMember.name;
-            }
+            state.rosterNameInput = '';
             persistState();
           }
           render();
-        } else if (action === 'empinfo-apply-pasted-csv') {
-          applyEmployeeFormCsv(state.employeeInfoCsvPaste, 'Pasted CSV');
         } else if (action === 'empinfo-clear-responses') {
+          if (!Array.isArray(state.employeeFormRows) || state.employeeFormRows.length === 0) return;
           state.employeeFormHeaders = [];
           state.employeeFormRows = [];
           state.employeeFormLastSync = null;
@@ -2876,17 +3188,9 @@
             );
           }, 'employeeInfoPage', syncEmployeeInfoTableView);
         } else if (action === 'empinfo-prev-page') {
-          stepPage('employeeInfoPage', -1, function () { return 1; }, syncEmployeeInfoTableView);
+          stepPage('employeeInfoPage', -1, getEmployeeInfoTotalPages, syncEmployeeInfoTableView);
         } else if (action === 'empinfo-next-page') {
-          stepPage('employeeInfoPage', 1, function () {
-            return buildEmployeeInfoPageData(
-              state.employeeFormHeaders,
-              state.employeeFormRows,
-              state.employeeInfoSearch,
-              state.employeeInfoLimit,
-              state.employeeInfoPage
-            ).totalPages;
-          }, syncEmployeeInfoTableView);
+          stepPage('employeeInfoPage', 1, getEmployeeInfoTotalPages, syncEmployeeInfoTableView);
         } else if (action === 'set-monthly-year') {
           if (rawYear === 'all') {
             state.monthlyAllYears = true;
@@ -2924,16 +3228,9 @@
             );
           }, 'empSummaryPage', syncEmployeeSummaryView);
         } else if (action === 'emp-prev-page') {
-          stepPage('empSummaryPage', -1, function () { return 1; }, syncEmployeeSummaryView);
+          stepPage('empSummaryPage', -1, getEmployeeSummaryTotalPages, syncEmployeeSummaryView);
         } else if (action === 'emp-next-page') {
-          stepPage('empSummaryPage', 1, function () {
-            return buildEmployeeSummaryPageData(
-              computeData().employeesSummaryList,
-              state.employeeSearch,
-              state.empSummaryLimit,
-              state.empSummaryPage
-            ).totalPages;
-          }, syncEmployeeSummaryView);
+          stepPage('empSummaryPage', 1, getEmployeeSummaryTotalPages, syncEmployeeSummaryView);
         } else if (action === 'rec-mode-monthly' || action === 'rec-mode-yearly' || action === 'rec-mode-all') {
           state.recordsFilterMode = action.replace('rec-mode-', '');
           state.recordsPage = 1;
@@ -2954,17 +3251,11 @@
             );
           }, 'recordsPage', syncBankRecordsView);
         } else if (action === 'rec-prev-page') {
-          stepPage('recordsPage', -1, function () { return 1; }, syncBankRecordsView);
+          stepPage('recordsPage', -1, getBankRecordsTotalPages, syncBankRecordsView);
         } else if (action === 'rec-next-page') {
-          stepPage('recordsPage', 1, function () {
-            return buildBankRecordsPageData(
-              computeData().periodFilteredRecords,
-              state.recordsSearch,
-              state.recordsLimit,
-              state.recordsPage
-            ).totalPages;
-          }, syncBankRecordsView);
+          stepPage('recordsPage', 1, getBankRecordsTotalPages, syncBankRecordsView);
         } else if (action === 'request-clear-records') {
+          if (!Array.isArray(state.records) || state.records.length === 0) return;
           resetModalState();
           state.confirmClearRecords = true;
           render();
@@ -2977,6 +3268,7 @@
           state.editingId = null;
           state.editAmountValue = '';
           state.importReport = null;
+          state.manualTxFeedback = null;
           resetModalState();
           persistState();
           render();
@@ -3030,7 +3322,9 @@
             render();
           }
         } else if (action === 'process-all') {
-          var allLedger = computeData().tipsLedger;
+          var computed = computeData();
+          if (computed.totalOwedTips <= 0) return;
+          var allLedger = computed.tipsLedger;
           var nowLabel = new Date().toLocaleString();
           allLedger.forEach(function (row) {
             if (row.owed > 0) settleTipRow(row, nowLabel);
@@ -3046,6 +3340,12 @@
 
         var appEl = document.getElementById('app');
         appEl.addEventListener('click', function (e) {
+          var lockedEl = e.target.closest('[data-no-data-locked="1"]');
+          if (lockedEl) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
           var actionEl = e.target.closest('[data-action]');
           if (actionEl) {
             handleAction(
@@ -3173,9 +3473,6 @@
             syncGoogleFormResponses(false);
           });
         }
-        bindInput('employee-info-csv-paste', function (e) {
-          state.employeeInfoCsvPaste = e.target.value;
-        });
         bindInput('employee-info-search-input', function (e) {
           state.employeeInfoSearch = e.target.value;
           state.employeeInfoPage = 1;
@@ -3228,6 +3525,22 @@
             state.recordsPage
           );
         }, 'recordsPage', syncBankRecordsView);
+
+        bindSelectChange('manual-tx-type-select', function (e) {
+          state.manualTxType = normalizeTxType(e.target.value);
+        });
+        bindInput('manual-tx-amount-input', function (e) {
+          state.manualTxAmount = e.target.value;
+        });
+        bindInput('manual-tx-desc-input', function (e) {
+          state.manualTxDescription = e.target.value;
+          e.target.addEventListener('keydown', function (kd) {
+            if (kd.key === 'Enter') {
+              kd.preventDefault();
+              addManualTransaction();
+            }
+          });
+        });
 
         bindInput('csv-textarea', function (e) {
           state.csvText = e.target.value;
@@ -3316,6 +3629,7 @@
 
         if (result.added.length > 0) {
           state.records = state.records.concat(normalizeStoredRecords(result.added));
+          state.recordsPage = 1;
           persistState();
           state.csvText = '';
         }
