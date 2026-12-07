@@ -803,20 +803,79 @@
           return { headers: [], rows: [], error: 'No CSV rows found.' };
         }
 
-        var rawHeaders = parseCsvLine(lines[0]);
-        var headers = rawHeaders.map(function (h, idx) {
-          var cleaned = String(h || '').trim();
+        function normaliseHeading(value) {
+          return String(value || '')
+            .replace(/^\uFEFF/, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim();
+        }
+
+        // Excel exports may contain an empty first row (often just commas)
+        // and/or an empty leading column. Find the real headings row rather
+        // than assuming it is physical row 1.
+        var headerRowIndex = -1;
+        var headerCells = [];
+        var scanLimit = Math.min(lines.length, 15);
+
+        for (var scan = 0; scan < scanLimit; scan++) {
+          var candidate = parseCsvLine(lines[scan]);
+          var candidateNorm = candidate.map(normaliseHeading);
+          var hasNameHeading = candidateNorm.some(function (h) {
+            return h === 'first last name' ||
+              h === 'full name' ||
+              h === 'employee name' ||
+              h === 'name' ||
+              (h.indexOf('first last name') !== -1);
+          });
+          var hasTimestampHeading = candidateNorm.some(function (h) {
+            return h === 'timestamp' || h.indexOf('timestamp') !== -1;
+          });
+          if (hasNameHeading && (hasTimestampHeading || candidateNorm.length >= 2)) {
+            headerRowIndex = scan;
+            headerCells = candidate;
+            break;
+          }
+        }
+
+        if (headerRowIndex === -1) {
+          // Fall back to the first non-empty row for nonstandard forms, but
+          // require a recognisable name field before accepting the file.
+          for (var fallback = 0; fallback < scanLimit; fallback++) {
+            var fallbackCells = parseCsvLine(lines[fallback]);
+            if (fallbackCells.some(function (c) { return String(c || '').trim() !== ''; })) {
+              headerRowIndex = fallback;
+              headerCells = fallbackCells;
+              break;
+            }
+          }
+        }
+
+        if (headerRowIndex === -1) {
+          return { headers: [], rows: [], error: 'The CSV appears to be empty.' };
+        }
+
+        // Strip empty leading columns (common when a sheet has an unused
+        // column A), but preserve blank columns inside the actual data.
+        var leadingBlankColumns = 0;
+        while (
+          leadingBlankColumns < headerCells.length &&
+          String(headerCells[leadingBlankColumns] || '').trim() === ''
+        ) {
+          leadingBlankColumns++;
+        }
+        if (leadingBlankColumns >= headerCells.length) {
+          return { headers: [], rows: [], error: 'Could not find a header row in the CSV.' };
+        }
+
+        var headers = headerCells.slice(leadingBlankColumns).map(function (h, idx) {
+          var cleaned = String(h || '').replace(/^\uFEFF/, '').trim();
           return cleaned || 'Column ' + (idx + 1);
         });
 
-        var startIdx = 1;
-        if (headers.length === 1 && headers[0].toLowerCase().indexOf('column') === 0) {
-          startIdx = 0;
-        }
-
         var rows = [];
-        for (var i = startIdx; i < lines.length; i++) {
-          var cols = parseCsvLine(lines[i]);
+        for (var i = headerRowIndex + 1; i < lines.length; i++) {
+          var cols = parseCsvLine(lines[i]).slice(leadingBlankColumns);
           var hasValue = cols.some(function (c) { return String(c || '').trim() !== ''; });
           if (!hasValue) continue;
 
@@ -829,6 +888,18 @@
             cells: cells,
             searchText: cells.join(' ').toLowerCase(),
           });
+        }
+
+        var nameHeaderIndex = headers.findIndex(function (h) {
+          var n = normaliseHeading(h);
+          return n === 'first last name' || n === 'full name' || n === 'employee name' || n === 'name';
+        });
+        if (nameHeaderIndex === -1) {
+          return {
+            headers: headers,
+            rows: rows,
+            error: 'CSV header row was found, but the employee name column is missing. Expected “First / Last Name”. Headings found: ' + headers.join(', '),
+          };
         }
 
         return { headers: headers, rows: rows, error: null };
@@ -2426,6 +2497,12 @@
           '</div>' +
           statusHtml +
           '</div>' +
+          '<div class="border-t border-[#6b3b27] pt-3 space-y-2">' +
+          '<p class="text-xs text-slate-300">If Google blocks automatic loading in this browser, download the published CSV and load it here. The employee dropdown will use these rows.</p>' +
+          '<div class="flex flex-wrap items-center gap-3">' +
+          '<input id="employee-form-file-input" type="file" accept=".csv,text/csv" class="block max-w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#f05e1b] file:px-3 file:py-2 file:font-semibold file:text-black" />' +
+          '</div>' +
+          '</div>' +
           '</form>' +
           '</section>' +
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
@@ -3268,7 +3345,7 @@
             var reason = error && error.message ? ' (' + error.message + ')' : '';
             state.employeeInfoStatus = {
               type: 'error',
-              message: 'Could not load the published Google Sheet' + reason + '. Confirm the sheet is published to the web and the URL includes the correct gid.',
+              message: 'Automatic Google Sheets loading is blocked in this browser' + reason + '. Use the CSV file upload below to refresh employee names; this does not require another Google project.',
             };
           }
         }).finally(function () {
@@ -3741,6 +3818,27 @@
             syncGoogleFormResponses(false);
           });
         }
+        var employeeCsvFileInput = document.getElementById('employee-form-file-input');
+        if (employeeCsvFileInput) {
+          employeeCsvFileInput.addEventListener('change', function (e) {
+            var file = e.target.files && e.target.files[0];
+            if (!file) return;
+            if (!/\.csv$/i.test(file.name) && file.type !== 'text/csv') {
+              state.employeeInfoStatus = { type: 'error', message: 'Please choose a CSV file downloaded from Google Sheets.' };
+              render();
+              return;
+            }
+            var reader = new FileReader();
+            reader.onload = function () {
+              applyEmployeeFormCsv(String(reader.result || ''), 'CSV file');
+            };
+            reader.onerror = function () {
+              state.employeeInfoStatus = { type: 'error', message: 'The selected CSV file could not be read.' };
+              render();
+            };
+            reader.readAsText(file);
+          });
+        }
         bindInput('employee-info-search-input', function (e) {
           state.employeeInfoSearch = e.target.value;
           state.employeeInfoPage = 1;
@@ -3939,4 +4037,4 @@
     })();
   </script>
 </body>
-</html> 
+</html>
