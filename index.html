@@ -2838,32 +2838,31 @@
               .map(function (row) {
                 var isEditingOwed = state.editingOwedPerson === row.personKey;
                 var owedCell = isEditingOwed
-                  ? '<div class="inline-flex items-center justify-end gap-1.5">' +
+                  ? '<div class="inline-flex items-center justify-center gap-1.5">' +
                     '<input id="edit-owed-input" type="number" step="0.01" min="0" value="' +
                     escapeHtml(state.editOwedValue) +
                     '" class="w-24 rounded-lg border border-slate-600 bg-slate-950 text-slate-100 px-2 py-1 text-right text-xs" />' +
                     '<button type="button" data-action="save-owed" data-person="' +
                     escapeHtml(row.personKey) +
-                    '" class="px-2 py-1 rounded-lg bg-[#ff2a2a] hover:bg-[#ff4747] text-white text-xs font-medium">SAVE</button>' +
-                    '<button type="button" data-action="cancel-owed" class="px-2 py-1 rounded-lg bg-slate-700 text-xs font-medium">CANCEL</button>' +
+                    '" class="px-2 py-1 rounded-lg bg-[#ff2a2a] text-black text-xs font-medium">SAVE</button>' +
+                    '<button type="button" data-action="cancel-owed" class="px-2 py-1 rounded-lg bg-[#36211A] border border-[#f05e1b] text-xs font-medium">CANCEL</button>' +
                     '</div>'
-                  : '<div class="inline-flex items-center justify-end gap-2">' +
-                    '<span class="inline-block px-2.5 py-0.5 rounded-lg font-semibold bg-[#ff2a2a]/20 bright-red-num border border-[#ff2a2a]/50">' +
+                  : '<div class="inline-flex items-center justify-center gap-2">' +
+                    '<span class="font-normal text-[#ff2a2a] bright-red-num">' +
                     escapeHtml(formatCurrency(row.owed)) +
                     '</span>' +
                     '<button type="button" data-action="start-owed-edit" data-person="' +
                     escapeHtml(row.personKey) +
-                    '" class="px-2 py-0.5 rounded-lg text-xs font-medium border border-slate-700 hover:bg-slate-800">EDIT</button>' +
+                    '" class="px-2 py-0.5 rounded-lg text-xs font-medium border border-[#f05e1b]">EDIT</button>' +
                     '</div>';
 
                 return (
                   '<tr class="hover:bg-slate-800/40 transition-colors">' +
-                  '<td class="py-3.5 px-5 font-semibold">' + escapeHtml(row.person) + '</td>' +
-                  '<td class="py-3.5 px-5 text-right">' + owedCell + '</td>' +
-                  '<td class="py-3.5 px-5 text-xs text-slate-400">' + escapeHtml(row.lastProcessedAt || 'Never') + '</td>' +
-                  '<td class="py-3.5 px-5 text-right"><button type="button" data-action="process-person" data-person="' +
+                  '<td class="py-3.5 px-5 font-semibold text-center">' + escapeHtml(row.person) + '</td>' +
+                  '<td class="py-3.5 px-5 text-center">' + owedCell + '</td>' +
+                  '<td class="py-3.5 px-5 text-center"><button type="button" data-action="process-person" data-person="' +
                   escapeHtml(row.personKey) +
-                  '" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#ff2a2a] hover:bg-[#ff4747] text-white transition-colors">Process Payout</button></td>' +
+                  '" class="px-3.5 py-1.5 rounded-xl text-xs font-normal bg-[#36211A] text-red-500 border border-red-500">PROCESS TIPS</button></td>' +
                   '</tr>'
                 );
               })
@@ -2880,12 +2879,11 @@
           escapeHtml(getNoDataButtonClass('px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase bright-red-num border border-[#ff2a2a]/40 hover:bg-[#ff2a2a]/10 transition-colors', processAllLocked)) +
           '">PROCESS ALL</button></div></div>' +
           '<div class="table-outer overflow-hidden" style="background-color: #36211A; border-color: #f05e1b;">' +
-          '<div class="table-scroll"><table style="background-color: #36211A;" class="w-full text-left border-collapse"><thead>' +
+          '<div class="table-scroll"><table style="background-color: #36211A;" class="w-full text-center border-collapse"><thead>' +
           '<tr style="background-color: #170D09;" class="border-b border-slate-800 bg-slate-950/50 text-xs uppercase tracking-wider text-slate-400">' +
-          '<th class="py-3 px-5 font-semibold">NAME</th>' +
-          '<th class="py-3 px-5 font-semibold text-right">TIP AMOUNT</th>' +
-          '<th class="py-3 px-5 font-semibold">Last Processed</th>' +
-          '<th class="py-3 px-5 font-semibold text-right">Action</th>' +
+          '<th class="py-3 px-5 font-semibold text-center">NAME</th>' +
+          '<th class="py-3 px-5 font-semibold text-center">TIP AMOUNT</th>' +
+          '<th class="py-3 px-5 font-semibold text-center">Action</th>' +
           '</tr></thead><tbody id="tips-ledger-tbody" class="divide-y divide-slate-800/70 text-sm">' +
           tipsRowsHtml +
           '</tbody></table></div></div></section>'
