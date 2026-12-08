@@ -151,7 +151,7 @@
     .section-shadow {
       box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.08),
-        0 20px 44px -12px rgba(0, 0, 0, 0.92),
+        0 20px 44px -12px rgba(240, 94, 27, 0.16),
         0 8px 20px -6px rgba(240, 94, 27, 0.22);
     }
     body { background: #171717; color: #f1f5f9; }
@@ -2035,7 +2035,7 @@
           '<button type="button" data-action="open-edit-roster-position-picker" ' +
           getNoDataButtonAttrs(rosterActionsLocked) +
           ' style="background-color: #36211A;" class="' +
-          escapeHtml(getNoDataButtonClass('px-3 py-1.5 rounded-xl text-xs sm:text-sm font-normal uppercase border border-slate-700 hover:bg-slate-800 transition-colors', rosterActionsLocked)) +
+          escapeHtml(getNoDataButtonClass('px-3 py-1.5 rounded-xl text-xs sm:text-sm font-normal uppercase border border-[#f05e1b] transition-colors', rosterActionsLocked)) +
           '">EDIT</button>' +
           '<button type="button" data-action="open-remove-roster-picker" ' +
           getNoDataButtonAttrs(rosterActionsLocked) +
@@ -2539,7 +2539,7 @@
           (dialogId ? ' id="' + escapeHtml(dialogId) + '"' : '') +
           ' role="dialog" aria-modal="true" aria-labelledby="' +
           escapeHtml(titleId) +
-          '" class="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl space-y-4">' +
+          '" style="background-color: #261813;" class="w-full max-w-md rounded-2xl border border-slate-800 p-6 shadow-xl space-y-4">' +
           '<h3 id="' +
           escapeHtml(titleId) +
           '" class="text-lg font-semibold text-slate-100">' +
@@ -2547,7 +2547,7 @@
           '</h3>' +
           bodyHtml +
           '<div class="flex items-center justify-end gap-2.5 pt-2">' +
-          '<button type="button" data-action="cancel-confirm-modal" class="px-4 py-2 rounded-xl text-sm font-medium border border-slate-700 bg-slate-900 hover:bg-slate-800 transition-colors">Cancel</button>' +
+          '<button type="button" data-action="cancel-confirm-modal" class="px-4 py-2 rounded-xl text-sm font-medium border border-[#f05e1b] bg-[#36211A]">CANCEL</button>' +
           footerHtml +
           '</div></div></div>'
         );
@@ -2601,23 +2601,22 @@
           return renderModalShell(
             'edit-roster-position-modal',
             'edit-roster-position-title',
-            'Edit Employee Position',
-            '<p class="text-sm text-slate-300">Select an Employee to change their Position:</p>' +
-              '<div class="space-y-3">' +
+            'EDIT EMPLOYEE',
+            '<div class="space-y-3">' +
               '<div class="space-y-1.5">' +
               '<label for="edit-roster-position-employee-select" class="block text-xs font-medium uppercase text-slate-400">EMPLOYEE</label>' +
-              '<select id="edit-roster-position-employee-select" class="app-select w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm">' +
+              '<select id="edit-roster-position-employee-select" class="app-select w-full rounded-xl border border-[#f05e1b] bg-[#36211A] px-3.5 py-2 text-sm">' +
               editEmpOptionsHtml +
               '</select>' +
               '</div>' +
               '<div class="space-y-1.5">' +
               '<label for="edit-roster-position-role-select" class="block text-xs font-medium uppercase text-slate-400">POSITION</label>' +
-              '<select id="edit-roster-position-role-select" class="app-select w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm">' +
+              '<select id="edit-roster-position-role-select" class="app-select w-full rounded-xl border border-[#f05e1b] bg-[#36211A] px-3.5 py-2 text-sm">' +
               posOptionsHtml +
               '</select>' +
               '</div>' +
               '</div>',
-            '<button type="button" data-action="confirm-edit-roster-position" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#f05e1b] text-black hover:opacity-95 transition-colors shadow-sm">SAVE</button>'
+            '<button type="button" data-action="confirm-edit-roster-position" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#f05e1b] text-black shadow-sm">SAVE</button>'
           );
         }
 
@@ -2642,15 +2641,14 @@
           return renderModalShell(
             'remove-roster-picker-modal',
             'confirm-modal-title',
-            'Remove Employee from Roster',
-            '<p class="text-sm text-slate-300">Select an Employee you want to Remove:</p>' +
-              '<div class="space-y-1.5">' +
+            'REMOVE EMPLOYEE',
+            '<div class="space-y-1.5">' +
               '<label for="remove-roster-employee-select" class="block text-xs font-medium uppercase text-slate-400">EMPLOYEE</label>' +
-              '<select id="remove-roster-employee-select" class="app-select w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm">' +
+              '<select id="remove-roster-employee-select" class="app-select w-full rounded-xl border border-slate-700 bg-[#36211A] px-3.5 py-2 text-sm">' +
               pickerOptionsHtml +
               '</select>' +
               '</div>',
-            '<button type="button" data-action="confirm-remove-selected-roster-member" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] hover:bg-[#ff4747] text-white transition-colors shadow-sm">REMOVE</button>'
+            '<button type="button" data-action="confirm-remove-selected-roster-member" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] text-black shadow-sm">REMOVE</button>'
           );
         }
 
@@ -2677,10 +2675,15 @@
           confirmLabel = 'Delete Record';
         } else if (state.confirmClearRecords) {
           modalTitle = 'Clear All Records?';
-          modalMessage = 'Are you sure you want to clear all bank records and related tip balances? This cannot be undone.';
+          modalMessage = 'Are you sure you want to clear all records.';
           confirmAction = 'confirm-clear-records';
-          confirmLabel = 'Clear Records';
+          confirmLabel = 'CLEAR RECORDS';
         }
+
+        var isClearRecords = confirmAction === 'confirm-clear-records';
+        var buttonClasses = isClearRecords
+          ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] text-black shadow-sm'
+          : 'px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] hover:bg-[#ff4747] text-white transition-colors shadow-sm';
 
         return renderModalShell(
           '',
@@ -2689,7 +2692,9 @@
           '<p class="text-sm text-slate-300">' + escapeHtml(modalMessage) + '</p>',
           '<button type="button" data-action="' +
             escapeHtml(confirmAction) +
-            '" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] hover:bg-[#ff4747] text-white transition-colors shadow-sm">' +
+            '" class="' +
+            buttonClasses +
+            '">' +
             escapeHtml(confirmLabel) +
             '</button>'
         );
