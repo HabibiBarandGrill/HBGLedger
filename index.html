@@ -1905,26 +1905,408 @@
         );
       }
 
-      function renderDateAndDaysCell(member, fieldName, isoDateStr) {
-        var normDate = toIsoDateString(isoDateStr || '');
-        var days = computeDaysSinceDate(normDate);
-        var daysText = days !== null ? days + (days === 1 ? ' day' : ' days') : '—';
+function formatShortDate(isoDateStr) {
+  var parts = String(isoDateStr || '').split('-');
+  if (parts.length !== 3) return isoDateStr;
+  var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if (isNaN(d.getTime())) return isoDateStr;
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
 
-        return (
-          '<div class="inline-flex items-center justify-center gap-2 whitespace-nowrap">' +
-          '<input type="date" data-roster-date-field="' +
-          escapeHtml(fieldName) +
-          '" data-id="' +
-          escapeHtml(member.id) +
-          '" value="' +
-          escapeHtml(normDate) +
-          '" style="background-color: #36211A;" class="app-select rounded-lg border border-slate-700 px-2 py-1 text-xs" />' +
-          '<span class="text-xs font-medium text-slate-400 whitespace-nowrap">' +
-          escapeHtml(daysText) +
-          '</span>' +
-          '</div>'
-        );
+function formatDaysBadge(isoDateStr) {
+  if (typeof computeDaysSinceDate !== 'function') return null;
+  var days = computeDaysSinceDate(isoDateStr);
+  if (days === null || typeof days === 'undefined') {
+    return { text: '—', hasDays: false };
+  }
+  return {
+    text: days + (days === 1 ? ' DAY' : ' DAYS'),
+    hasDays: true
+  };
+}
+
+function formatDaysBadge(isoDateStr) {
+  if (!isoDateStr) {
+    return { text: '—', hasDays: false };
+  }
+
+  var parts = String(isoDateStr).split('-');
+  if (parts.length !== 3) {
+    return { text: '—', hasDays: false };
+  }
+
+  var year = Number(parts[0]);
+  var month = Number(parts[1]) - 1;
+  var day = Number(parts[2]);
+
+  var start = new Date(year, month, day);
+  if (
+    isNaN(start.getTime()) ||
+    start.getFullYear() !== year ||
+    start.getMonth() !== month ||
+    start.getDate() !== day
+  ) {
+    return { text: '—', hasDays: false };
+  }
+
+  var now = new Date();
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  var msPerDay = 24 * 60 * 60 * 1000;
+  var diffDays = Math.round((today.getTime() - start.getTime()) / msPerDay);
+
+  if (diffDays === 0) {
+    return { text: 'Today', hasDays: true };
+  }
+
+  var isFuture = diffDays < 0;
+  var earlier = isFuture ? today : start;
+  var later = isFuture ? start : today;
+
+  var years = later.getFullYear() - earlier.getFullYear();
+  var anchor = new Date(
+    earlier.getFullYear() + years,
+    earlier.getMonth(),
+    earlier.getDate()
+  );
+  if (anchor.getMonth() !== earlier.getMonth()) {
+    anchor = new Date(earlier.getFullYear() + years, earlier.getMonth() + 1, 0);
+  }
+
+  if (anchor.getTime() > later.getTime()) {
+    years -= 1;
+    anchor = new Date(
+      earlier.getFullYear() + years,
+      earlier.getMonth(),
+      earlier.getDate()
+    );
+    if (anchor.getMonth() !== earlier.getMonth()) {
+      anchor = new Date(earlier.getFullYear() + years, earlier.getMonth() + 1, 0);
+    }
+  }
+
+  var days = Math.round((later.getTime() - anchor.getTime()) / msPerDay);
+
+  var segments = [];
+  if (years > 0) {
+    segments.push(years + ' ' + (years === 1 ? 'YEAR' : 'YEARS'));
+  }
+  if (days > 0) {
+    segments.push(days + ' ' + (days === 1 ? 'DAY' : 'DAYS'));
+  }
+
+  var label = segments.length > 0 ? segments.join(' ') : '0 days';
+  return {
+    text: isFuture ? 'in ' + label : label,
+    hasDays: true
+  };
+}
+
+function renderDateAndDaysCell(member, fieldName, isoDateStr) {
+  var normDate = typeof toIsoDateString === 'function'
+    ? toIsoDateString(isoDateStr || '')
+    : (isoDateStr || '');
+  var badge = formatDaysBadge(normDate) || { text: '—', hasDays: false };
+  var daysTextClass = badge.hasDays ? 'text-white' : 'text-white/50';
+  var displayLabel = normDate ? formatShortDate(normDate) : 'Pick date';
+
+  return (
+    '<div class="relative inline-block" data-date-picker-root>' +
+      '<div style="background-color: #36211A;" ' +
+        'class="inline-flex items-center whitespace-nowrap rounded-lg border border-[#f05e1b]/70 px-2.5 py-1 transition-colors ' +
+              'hover:border-[#f05e1b] focus-within:border-[#ff7b3d] focus-within:ring-2 focus-within:ring-[#f05e1b]/30">' +
+        '<button type="button" ' +
+          'data-date-trigger ' +
+          'aria-expanded="false" ' +
+          'class="inline-flex items-center gap-1.5 pr-2 text-xs font-medium text-white focus:outline-none">' +
+          '<svg class="h-3.5 w-3.5 text-[#ff7b3d]" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">' +
+            '<path fill-rule="evenodd" d="M5.75 2a.75.75 0 0 1 .75.75V4h7V2.75a.75.75 0 0 1 1.5 0V4h.25A2.75 2.75 0 0 1 18 6.75v8.5A2.75 2.75 0 0 1 15.25 18H4.75A2.75 2.75 0 0 1 2 15.25v-8.5A2.75 2.75 0 0 1 4.75 4H5V2.75A.75.75 0 0 1 5.75 2Zm-1 5.5c-.69 0-1.25.56-1.25 1.25v6.5c0 .69.56 1.25 1.25 1.25h10.5c.69 0 1.25-.56 1.25-1.25v-6.5c0-.69-.56-1.25-1.25-1.25H4.75Z" clip-rule="evenodd" />' +
+          '</svg>' +
+          '<span data-date-label>' + escapeHtml(displayLabel) + '</span>' +
+        '</button>' +
+        '<input type="date" ' +
+          'tabindex="-1" ' +
+          'aria-hidden="true" ' +
+          'data-roster-date-field="' + escapeHtml(fieldName) + '" ' +
+          'data-id="' + escapeHtml(member.id) + '" ' +
+          'value="' + escapeHtml(normDate) + '" ' +
+          'class="sr-only" />' +
+        '<span data-days-badge ' +
+          'class="border-l border-[#f05e1b]/30 pl-2 text-xs font-medium whitespace-nowrap ' + daysTextClass + '">' +
+          escapeHtml(badge.text) +
+        '</span>' +
+      '</div>' +
+      '<div data-date-popover ' +
+        'style="background-color: #261611;" ' +
+        'class="hidden fixed z-50 w-60 rounded-xl border border-[#f05e1b]/60 p-2.5 shadow-xl">' +
+      '</div>' +
+    '</div>'
+  );
+}
+
+(function initCustomDatePickers() {
+  if (window.__customDatePickersBound) return;
+  window.__customDatePickersBound = true;
+
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  var YEAR_SPAN_BACK = 126;
+  var YEAR_SPAN_FORWARD = 74;
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : '' + n;
+  }
+
+  function closeAllPopovers(exceptRoot) {
+    document.querySelectorAll('[data-date-picker-root]').forEach(function (root) {
+      if (root === exceptRoot) return;
+      var pop = root.querySelector('[data-date-popover]');
+      var btn = root.querySelector('[data-date-trigger]');
+      if (pop) pop.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function positionPopover(btn, pop) {
+    var rect = btn.getBoundingClientRect();
+    var popWidth = 240; // w-60
+    var left = Math.min(
+      Math.max(8, rect.left),
+      window.innerWidth - popWidth - 8
+    );
+    var top = rect.bottom + 6;
+    if (top + 270 > window.innerHeight && rect.top > 270) {
+      top = rect.top - 270;
+    }
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+
+  function buildMonthOptions(activeMonth) {
+    var opts = '';
+    for (var m = 0; m < 12; m++) {
+      var sel = m === activeMonth ? ' selected' : '';
+      opts += '<option value="' + m + '"' + sel + ' class="bg-[#36211A] text-white">' + MONTHS[m] + '</option>';
+    }
+    return opts;
+  }
+
+  function buildYearOptions(activeYear, currentYear) {
+    var startYear = Math.min(currentYear - YEAR_SPAN_BACK, activeYear - 2);
+    var endYear = Math.max(currentYear + YEAR_SPAN_FORWARD, activeYear + 2);
+    var opts = '';
+    for (var y = startYear; y <= endYear; y++) {
+      var sel = y === activeYear ? ' selected' : '';
+      opts += '<option value="' + y + '"' + sel + ' class="bg-[#36211A] text-white">' + y + '</option>';
+    }
+    return opts;
+  }
+
+  function renderCalendarGrid(root, viewYear, viewMonth) {
+    var pop = root.querySelector('[data-date-popover]');
+    var input = root.querySelector('input[type="date"]');
+    if (!pop || !input) return;
+
+    var selected = input.value || '';
+    var today = new Date();
+    var currentYear = today.getFullYear();
+    var todayIso = currentYear + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
+
+    var firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay();
+    var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+    var groupCls =
+      'inline-flex items-center overflow-hidden rounded-md bg-[#36211A] ' +
+      'border border-[#f05e1b]/45 focus-within:border-[#ff7b3d]';
+    var selectCls =
+      'bg-[#36211A] px-1.5 py-0.5 text-xs font-semibold text-white [color-scheme:dark] ' +
+      'hover:bg-[#462b22] focus:outline-none cursor-pointer';
+
+    var html =
+      '<div class="mb-2 flex items-center justify-between gap-1 text-xs font-semibold text-white">' +
+        '<button type="button" data-cal-nav="-1" aria-label="Previous month" class="rounded px-1.5 py-1 text-white/75 hover:bg-[#36211A] hover:text-white">&lsaquo;</button>' +
+        '<div class="' + groupCls + '">' +
+          '<select data-cal-month aria-label="Month" class="' + selectCls + '">' +
+            buildMonthOptions(viewMonth) +
+          '</select>' +
+          '<select data-cal-year aria-label="Year" class="' + selectCls + ' border-l border-[#f05e1b]/30">' +
+            buildYearOptions(viewYear, currentYear) +
+          '</select>' +
+        '</div>' +
+        '<button type="button" data-cal-nav="1" aria-label="Next month" class="rounded px-1.5 py-1 text-white/75 hover:bg-[#36211A] hover:text-white">&rsaquo;</button>' +
+      '</div>' +
+      '<div class="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-white/50 mb-1">';
+
+    for (var w = 0; w < 7; w++) {
+      html += '<div>' + WEEKDAYS[w] + '</div>';
+    }
+    html += '</div><div class="grid grid-cols-7 gap-1 text-center text-xs">';
+
+    for (var b = 0; b < firstDayOfWeek; b++) {
+      html += '<div></div>';
+    }
+
+    for (var day = 1; day <= daysInMonth; day++) {
+      var iso = viewYear + '-' + pad2(viewMonth + 1) + '-' + pad2(day);
+      var isSelected = iso === selected;
+      var isToday = iso === todayIso;
+      var cls = 'h-7 w-7 rounded-md transition-colors ';
+
+      if (isSelected) {
+        cls += 'bg-[#f05e1b] font-semibold text-white';
+      } else if (isToday) {
+        cls += 'border border-[#ff7b3d] text-white hover:bg-[#36211A]';
+      } else {
+        cls += 'text-white/85 hover:bg-[#36211A] hover:text-white';
       }
+
+      html += '<button type="button" data-cal-day="' + iso + '" class="' + cls + '">' + day + '</button>';
+    }
+
+    html +=
+      '</div>' +
+      '<div class="mt-2 flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">' +
+        '<button type="button" data-cal-today class="text-[#ff7b3d] hover:underline">Today</button>' +
+        '<button type="button" data-cal-clear class="text-white/60 hover:text-white">Clear</button>' +
+      '</div>';
+
+    pop.dataset.viewYear = String(viewYear);
+    pop.dataset.viewMonth = String(viewMonth);
+    pop.innerHTML = html;
+  }
+
+  function setDateValue(root, newIso) {
+    var input = root.querySelector('input[type="date"]');
+    var label = root.querySelector('[data-date-label]');
+    var badgeEl = root.querySelector('[data-days-badge]');
+    var pop = root.querySelector('[data-date-popover]');
+    var btn = root.querySelector('[data-date-trigger]');
+
+    if (label) {
+      label.textContent = newIso ? formatShortDate(newIso) : 'Pick date';
+    }
+    if (badgeEl) {
+      var badge = formatDaysBadge(newIso);
+      if (badge) {
+        badgeEl.textContent = badge.text;
+        badgeEl.classList.toggle('text-white', badge.hasDays);
+        badgeEl.classList.toggle('text-white/50', !badge.hasDays);
+      }
+    }
+    if (pop) pop.classList.add('hidden');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+
+    if (input) {
+      input.value = newIso;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+
+  document.addEventListener('change', function (e) {
+    var root = e.target.closest('[data-date-picker-root]');
+    if (!root) return;
+
+    var monthSelect = e.target.closest('[data-cal-month]');
+    var yearSelect = e.target.closest('[data-cal-year]');
+    if (!monthSelect && !yearSelect) return;
+
+    var pop = root.querySelector('[data-date-popover]');
+    if (!pop) return;
+
+    var mEl = pop.querySelector('[data-cal-month]');
+    var yEl = pop.querySelector('[data-cal-year]');
+    var nextMonth = mEl ? Number(mEl.value) : Number(pop.dataset.viewMonth);
+    var nextYear = yEl ? Number(yEl.value) : Number(pop.dataset.viewYear);
+
+    if (!isNaN(nextYear) && !isNaN(nextMonth)) {
+      renderCalendarGrid(root, nextYear, nextMonth);
+    }
+  }, true);
+
+  document.addEventListener('click', function (e) {
+    var root = e.target.closest('[data-date-picker-root]');
+
+    if (!root) {
+      closeAllPopovers(null);
+      return;
+    }
+
+    if (e.target.closest('[data-cal-month], [data-cal-year]')) {
+      e.stopPropagation();
+      return;
+    }
+
+    var pop = root.querySelector('[data-date-popover]');
+    var input = root.querySelector('input[type="date"]');
+    var trigger = e.target.closest('[data-date-trigger]');
+
+    if (trigger) {
+      e.preventDefault();
+      e.stopPropagation();
+      var isOpen = pop && !pop.classList.contains('hidden');
+      closeAllPopovers(root);
+      if (pop) {
+        if (isOpen) {
+          pop.classList.add('hidden');
+          trigger.setAttribute('aria-expanded', 'false');
+        } else {
+          var parts = input && input.value ? input.value.split('-') : null;
+          var base = (parts && parts.length === 3)
+            ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+            : new Date();
+          if (isNaN(base.getTime())) base = new Date();
+          renderCalendarGrid(root, base.getFullYear(), base.getMonth());
+          positionPopover(trigger, pop);
+          pop.classList.remove('hidden');
+          trigger.setAttribute('aria-expanded', 'true');
+        }
+      }
+      return;
+    }
+
+    var navBtn = e.target.closest('[data-cal-nav]');
+    if (navBtn && pop) {
+      e.preventDefault();
+      e.stopPropagation();
+      var delta = Number(navBtn.getAttribute('data-cal-nav'));
+      var y = Number(pop.dataset.viewYear);
+      var m = Number(pop.dataset.viewMonth) + delta;
+      var adjusted = new Date(y, m, 1);
+      renderCalendarGrid(root, adjusted.getFullYear(), adjusted.getMonth());
+      return;
+    }
+
+    var dayBtn = e.target.closest('[data-cal-day]');
+    if (dayBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      setDateValue(root, dayBtn.getAttribute('data-cal-day'));
+      return;
+    }
+
+    if (e.target.closest('[data-cal-today]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      var now = new Date();
+      setDateValue(root, now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate()));
+      return;
+    }
+
+    if (e.target.closest('[data-cal-clear]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      setDateValue(root, '');
+    }
+  }, true);
+})();
+
+function formatShortDate(isoDateStr) {
+  var parts = isoDateStr.split('-');
+  if (parts.length !== 3) return isoDateStr;
+  var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if (isNaN(d.getTime())) return isoDateStr;
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
 
       function buildRosterTableHtml() {
         var sorted = getSortedRosterList();
@@ -2031,7 +2413,7 @@
           roleOptionsHtml +
           '</select>' +
           '<button type="submit" ' + (availableNames.length === 0 ? 'disabled' : '') +
-          ' class="px-3.5 py-1.5 rounded-xl bg-[#f05e1b] text-black text-xs sm:text-sm font-medium uppercase shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">ADD</button>' +
+          ' class="px-3.5 py-1.5 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-xs sm:text-sm font-medium uppercase shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">ADD</button>' +
           '<button type="button" data-action="open-edit-roster-position-picker" ' +
           getNoDataButtonAttrs(rosterActionsLocked) +
           ' style="background-color: #36211A;" class="' +
@@ -2039,8 +2421,8 @@
           '">EDIT</button>' +
           '<button type="button" data-action="open-remove-roster-picker" ' +
           getNoDataButtonAttrs(rosterActionsLocked) +
-          ' aria-label="Remove employee from roster" style="background-color: #36211A;" class="' +
-          escapeHtml(getNoDataButtonClass('px-3 py-1.5 rounded-xl text-xs sm:text-sm font-normal uppercase bright-red-num border border-[#ff2a2a]/40 hover:bg-[#ff2a2a]/10 transition-colors', rosterActionsLocked)) +
+          ' aria-label="Remove employee from roster" style="background-color: #36211A; border-color: #ff2a2a; color: #ff2a2a;" class="' +
+          escapeHtml(getNoDataButtonClass('px-3 py-1.5 rounded-xl text-xs sm:text-sm font-normal uppercase bright-red-num text-[#ff2a2a] border border-[#ff2a2a] hover:bg-[#ff2a2a]/10 transition-colors', rosterActionsLocked)) +
           '">REMOVE</button>' +
           '</form>' +
           '</div>' +
@@ -2205,8 +2587,8 @@
                   '" class="w-24 rounded-lg border border-indigo-500 bg-slate-950 px-2 py-1 text-right text-xs" />' +
                   '<button type="button" data-action="save-edit" data-id="' +
                   escapeHtml(rec.id) +
-                  '" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium">Save</button>' +
-                  '<button type="button" data-action="cancel-edit" class="px-2 py-1 rounded-lg bg-slate-700 text-xs font-medium">Cancel</button>' +
+                  '" class="px-2 py-1 rounded-lg bg-[#36211A] border border-[#f05e1b] text-white text-xs font-medium">SAVE</button>' +
+                  '<button type="button" data-action="cancel-edit" class="px-2 py-1 rounded-lg bg-[#36211A] border border-[#f05e1b] text-xs font-medium">CANCEL</button>' +
                   '</div>'
                 : '<span class="font-normal ' + amountColorClass + '">' + escapeHtml(formatCurrency(rec.amount)) + '</span>';
 
@@ -2234,7 +2616,7 @@
                 '<td class="py-3 px-4 text-right font-normal whitespace-nowrap">' + escapeHtml(formatCurrency(rec.newBalance)) + '</td>' +
                 '<td class="py-3 px-4 text-right whitespace-nowrap"><div class="inline-flex items-center gap-2">' +
                 '<button type="button" data-action="start-edit" data-id="' + escapeHtml(rec.id) +
-                '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase border border-slate-700 hover:bg-slate-800">EDIT</button>' +
+                '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase border border-[#f05e1b]">EDIT</button>' +
                 '<button type="button" data-action="request-delete-row" data-id="' + escapeHtml(rec.id) +
                 '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase bright-red-num border border-[#ff2a2a]/35 hover:bg-[#ff2a2a]/10">DELETE</button>' +
                 '</div></td>' +
@@ -2485,7 +2867,7 @@
           '<div class="flex flex-wrap items-center gap-3">' +
           '<button type="submit" ' +
           (state.employeeInfoSyncing ? 'disabled' : '') +
-          ' class="px-4 py-2 rounded-xl bg-[#f05e1b] text-black text-sm font-medium uppercase shadow-sm disabled:opacity-50">' +
+          ' class="px-4 py-2 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-sm font-medium uppercase shadow-sm disabled:opacity-50">' +
           (state.employeeInfoSyncing ? 'SYNCING...' : 'SYNC NOW') +
           '</button>' +
           '<label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-300 cursor-pointer select-none">' +
@@ -2616,7 +2998,7 @@
               '</select>' +
               '</div>' +
               '</div>',
-            '<button type="button" data-action="confirm-edit-roster-position" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#f05e1b] text-black shadow-sm">SAVE</button>'
+            '<button type="button" data-action="confirm-edit-roster-position" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] text-white border border-[#f05e1b] shadow-sm">SAVE</button>'
           );
         }
 
@@ -2648,7 +3030,7 @@
               pickerOptionsHtml +
               '</select>' +
               '</div>',
-            '<button type="button" data-action="confirm-remove-selected-roster-member" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] text-black shadow-sm">REMOVE</button>'
+            '<button type="button" data-action="confirm-remove-selected-roster-member" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] text-[#ff2a2a] border border-[#ff2a2a] shadow-sm">REMOVE</button>'
           );
         }
 
@@ -2672,7 +3054,7 @@
             ? 'Are you sure you want to delete transaction "' + targetRec.id + '" (' + formatCurrency(targetRec.amount) + ')?'
             : 'Are you sure you want to delete this bank record?';
           confirmAction = 'confirm-delete-row';
-          confirmLabel = 'Delete Record';
+          confirmLabel = 'DELETE';
         } else if (state.confirmClearRecords) {
           modalTitle = 'Clear All Records?';
           modalMessage = 'Are you sure you want to clear all records.';
@@ -2681,9 +3063,12 @@
         }
 
         var isClearRecords = confirmAction === 'confirm-clear-records';
+        var isDeleteRecord = confirmAction === 'confirm-delete-row';
         var buttonClasses = isClearRecords
           ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] text-black shadow-sm'
-          : 'px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] hover:bg-[#ff4747] text-white transition-colors shadow-sm';
+          : isDeleteRecord
+            ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] border border-red-500 text-red-500 hover:bg-[#462b22] transition-colors shadow-sm'
+            : 'px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] hover:bg-[#ff4747] text-white transition-colors shadow-sm';
 
         return renderModalShell(
           '',
@@ -2762,7 +3147,7 @@
           '</textarea>' +
           '<div class="flex flex-wrap items-center justify-between gap-3">' +
           '<div class="flex flex-wrap items-center gap-2">' +
-          '<button type="submit" class="px-4 py-2 rounded-xl bg-[#f05e1b] text-black text-sm font-medium uppercase shadow-sm">IMPORT CSV</button>' +
+          '<button type="submit" class="px-4 py-2 rounded-xl bg-[#36211A] text-white border border-[#f05e1b] text-sm font-medium uppercase shadow-sm">IMPORT CSV</button>' +
           '<label for="manual-tx-type-select" class="sr-only">Transaction Type</label>' +
           '<select id="manual-tx-type-select" style="background-color: #36211A;" class="app-select rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-2 text-xs sm:text-sm font-medium">' +
           '<option value="DEPOSIT"' + (activeManualType === 'DEPOSIT' ? ' selected' : '') + '>DEPOSIT</option>' +
@@ -2776,7 +3161,7 @@
           '<input id="manual-tx-desc-input" type="text" value="' +
           escapeHtml(state.manualTxDescription) +
           '" placeholder="Description" style="background-color: #36211A;" class="w-48 sm:w-64 rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-2 text-xs sm:text-sm" />' +
-          '<button type="button" data-action="add-manual-tx" class="px-4 py-2 rounded-xl bg-[#f05e1b] text-black text-sm font-medium uppercase shadow-sm">ADD</button>' +
+          '<button type="button" data-action="add-manual-tx" class="px-4 py-2 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-sm font-medium uppercase shadow-sm">ADD</button>' +
           '</div>' +
           '<div class="flex flex-wrap items-center gap-2">' +
           manualFeedbackHtml +
@@ -2844,7 +3229,7 @@
                     '" class="w-24 rounded-lg border border-slate-600 bg-slate-950 text-slate-100 px-2 py-1 text-right text-xs" />' +
                     '<button type="button" data-action="save-owed" data-person="' +
                     escapeHtml(row.personKey) +
-                    '" class="px-2 py-1 rounded-lg bg-[#ff2a2a] text-black text-xs font-medium">SAVE</button>' +
+                    '" class="px-2 py-1 rounded-lg bg-[#36211A] border border-[#f05e1b] text-xs font-medium">SAVE</button>' +
                     '<button type="button" data-action="cancel-owed" class="px-2 py-1 rounded-lg bg-[#36211A] border border-[#f05e1b] text-xs font-medium">CANCEL</button>' +
                     '</div>'
                   : '<div class="inline-flex items-center justify-center gap-2">' +
@@ -3015,7 +3400,7 @@
         if (!selectedName || (!manualEntryMode && availableNames.indexOf(selectedName) === -1) || duplicateName) {
           setRosterFeedbackWithTimeout(
             'error',
-            duplicateName ? 'That employee is already on the roster.' : 'Enter or select an available employee name.',
+            duplicateName ? 'That employee is already on the roster.' : 'Select an Employee.',
             2500
           );
           render();
@@ -3416,7 +3801,7 @@
         if (parsedAmount === null || parsedAmount <= 0) {
           state.manualTxFeedback = {
             type: 'error',
-            message: 'Enter a valid amount greater than $0.00.',
+            message: 'PASTE A VALID CSV.',
           };
           render();
           return;
