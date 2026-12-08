@@ -1133,6 +1133,23 @@
       var employeeSyncInFlight = false;
       var rosterFeedbackTimer = null;
       var rootListenersBound = false;
+      var importReportTimer = null;
+
+      function setImportReportWithTimeout(report, autoHideMs) {
+        if (importReportTimer) {
+          clearTimeout(importReportTimer);
+          importReportTimer = null;
+        }
+        state.importReport = report;
+        if (report && autoHideMs && autoHideMs > 0) {
+          importReportTimer = setTimeout(function () {
+            state.importReport = null;
+            importReportTimer = null;
+            var el = document.getElementById('csv-import-report');
+            if (el) el.remove();
+          }, autoHideMs);
+        }
+      }
 
       function getNoDataButtonAttrs(isDisabled) {
         if (!isDisabled) return '';
@@ -3098,6 +3115,7 @@ function formatShortDate(isoDateStr) {
         state.recordsPage = built.page;
 
         var reportHtml = '';
+var reportHtml = '';
         if (state.importReport) {
           var errs = (state.importReport.errors || [])
             .map(function (err) {
@@ -3111,10 +3129,10 @@ function formatShortDate(isoDateStr) {
             .join('');
           reportHtml =
             '<div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm">' +
-            '<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-medium">Added: ' +
+            '<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-medium">ADDED: ' +
             state.importReport.added +
             '</span>' +
-            '<span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-medium">Skipped duplicates: ' +
+            '<span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-medium">SKIPPED: ' +
             state.importReport.skipped +
             '</span>' +
             errs +
