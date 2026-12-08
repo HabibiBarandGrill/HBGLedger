@@ -4391,6 +4391,10 @@ function formatShortDate(isoDateStr) {
       }
 
       function importCsv() {
+        var textareaEl = document.getElementById('csv-textarea');
+        var rawCsv = textareaEl ? textareaEl.value : state.csvText;
+        state.csvText = rawCsv;
+
         var existingIds = {};
         var existingSigs = {};
         state.records.forEach(function (r) {
@@ -4407,12 +4411,7 @@ function formatShortDate(isoDateStr) {
           result.added.forEach(function (record) { addedIds[String(record.id)] = true; });
           state.records = state.records.concat(normalizeStoredRecords(result.added));
           state.recordsPage = 1;
-          // Keep the pasted CSV visible when some rows failed validation so the
-          // user can correct them rather than losing the rejected rows.
-          if (!result.errors.length) state.csvText = '';
 
-          // The earliest bank balance anchors the opening balance. Every later
-          // checkpoint is independently compared with the computed running balance.
           var reconciled = computeData().recordsWithBalance;
           reconciled.forEach(function (record) {
             if (!addedIds[String(record.id)] || typeof record.csvNewBalance !== 'number') return;
@@ -4424,12 +4423,18 @@ function formatShortDate(isoDateStr) {
           persistState();
         }
 
-        setImportReportWithTimeout({
+        // Clear whenever rows were imported (or whenever no errors occurred)
+        if (result.added.length > 0 && !result.errors.length) {
+          state.csvText = '';
+          if (textareaEl) textareaEl.value = '';
+        }
+
+        state.importReport = {
           added: result.added.length,
           skipped: result.skipped,
           errors: result.errors,
           warnings: warnings,
-        }, 4000);
+        };
         render();
       }
 
