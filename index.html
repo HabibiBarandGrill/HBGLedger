@@ -3127,7 +3127,7 @@ function formatShortDate(isoDateStr) {
             })
             .join('');
           reportHtml =
-            '<div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm">' +
+            '<div id="csv-import-report" class="flex flex-wrap items-center gap-3 text-xs sm:text-sm">' +
             '<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-medium">ADDED: ' +
             state.importReport.added +
             '</span>' +
@@ -4407,12 +4407,7 @@ function formatShortDate(isoDateStr) {
           result.added.forEach(function (record) { addedIds[String(record.id)] = true; });
           state.records = state.records.concat(normalizeStoredRecords(result.added));
           state.recordsPage = 1;
-          // Keep the pasted CSV visible when some rows failed validation so the
-          // user can correct them rather than losing the rejected rows.
-          if (!result.errors.length) state.csvText = '';
 
-          // The earliest bank balance anchors the opening balance. Every later
-          // checkpoint is independently compared with the computed running balance.
           var reconciled = computeData().recordsWithBalance;
           reconciled.forEach(function (record) {
             if (!addedIds[String(record.id)] || typeof record.csvNewBalance !== 'number') return;
@@ -4424,12 +4419,18 @@ function formatShortDate(isoDateStr) {
           persistState();
         }
 
-        state.importReport = {
+        // Keep pasted CSV visible if there were errors so rejected rows can be fixed,
+        // or if the textarea was empty/unparseable (0 added and 0 skipped).
+        if (!result.errors.length && (result.added.length > 0 || result.skipped > 0)) {
+          state.csvText = '';
+        }
+
+        setImportReportWithTimeout({
           added: result.added.length,
           skipped: result.skipped,
           errors: result.errors,
           warnings: warnings,
-        };
+        }, 4000);
         render();
       }
 
