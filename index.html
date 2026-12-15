@@ -110,6 +110,23 @@
     }
     .metric-card {
       border: 1px solid #f05e1b;
+      box-sizing: border-box;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      container-type: inline-size;
+    }
+    .metric-card > div:last-child {
+      display: block;
+      min-width: 0;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: clip;
+      overflow-wrap: normal;
+      word-break: normal;
+      line-height: 1.2;
+      font-size: clamp(0.65rem, 8cqi, 1.5rem);
     }
     .table-outer {
       border: 1px solid #f05e1b;
@@ -158,7 +175,6 @@
     header { background: #170D09; }
     table { background: #261813; width: 100%; border-collapse: collapse; }
     table.dashboard-stats-table { background: #36211A; }
-    table.top-sellers-table { background: #36211A; }
     th, td { padding: 10px 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
     th { text-align: left; font-size: 12px; opacity: 0.75; }
     tbody#roster-tbody td { border-bottom: none; }
@@ -340,14 +356,7 @@
       };
 
       var ROLE_ALIASES = {
-        'ceo/coo': 'CEO',
-        'ceo': 'CEO',
-        'coo': 'COO',
-        'senior manager': 'Senior Manager',
-        'manager': 'Manager',
-        'trial manager': 'Trial Manager',
-        'senior employee': 'Senior Employee',
-        'employee': 'Employee'
+        'ceo/coo': 'CEO'
       };
 
       var MONTH_NAMES = [
@@ -377,9 +386,7 @@
         'monthlyMonth',
         'monthlyAllMonths',
         'monthlyAllYears',
-        'topSellersMode',
-        'topSellersYear',
-        'topSellersMonth',
+        'empTop5Only',
         'empSummaryMode',
         'empSummaryYear',
         'empSummaryMonth',
@@ -395,6 +402,8 @@
         'roster',
         'owedOverrides',
         'tipSettlements',
+        'paidTipIds',
+        'tipAdjustments',
         'employeeFormUrl',
         'employeeFormAutoSync',
         'employeeFormHeaders',
@@ -599,20 +608,6 @@
         return parseDateParts(timestampStr) || { year: 2026, month: 12, day: 1 };
       }
 
-      function computeDaysSinceDate(isoDateStr) {
-        var norm = toIsoDateString(isoDateStr);
-        if (!norm) return null;
-        var parts = norm.split('-');
-        var targetUtc = Date.UTC(
-          parseInt(parts[0], 10),
-          parseInt(parts[1], 10) - 1,
-          parseInt(parts[2], 10)
-        );
-        var now = new Date();
-        var todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-        return Math.max(0, Math.floor((todayUtc - targetUtc) / 86400000));
-      }
-
       function normalizeRegionTimeZone(val) {
         var s = String(val || '').trim();
         if (!s) return '';
@@ -655,7 +650,7 @@
         var matchedRow = null;
 
         if (nameIdx !== -1) {
-          for (var i = 0; i < dataRows.length; i++) {
+          for (var i = dataRows.length - 1; i >= 0; i--) {
             var cells = dataRows[i] && Array.isArray(dataRows[i].cells) ? dataRows[i].cells : [];
             var candidateName = String(cells[nameIdx] || '').trim().toLowerCase();
             if (candidateName && candidateName === targetKey) {
@@ -775,19 +770,6 @@
         return Number.isFinite(n) ? Number(n.toFixed(3)) : null;
       }
 
-      function buildTxSignature(id, timestamp, normalizedType, amount) {
-        var idKey = String(id || '').trim().toLowerCase();
-        return (
-          idKey +
-          '|' +
-          String(timestamp || '').toLowerCase() +
-          '|' +
-          String(normalizedType || '').toLowerCase() +
-          '|' +
-          (Number(amount) || 0).toFixed(2)
-        );
-      }
-
       // Rejoin unquoted thousands separators in numeric CSV fields. Some game
       // exports emit values such as $157,831.20 without quoting the field,
       // which otherwise shifts the description/balance columns.
@@ -840,7 +822,7 @@
         return parsed === null ? null : { value: parsed, consumed: consumed };
       }
 
-      function parseRecordsFromCsvText(csvString, existingIds, existingSigs) {
+      function parseRecordsFromCsvText(csvString, existingIds) {
         var lines = splitCsvRows(csvString);
         var added = [];
         var skipped = 0;
@@ -895,15 +877,12 @@
           }
 
           var idKey = id.trim().toLowerCase();
-          var sig = buildTxSignature(idKey, timestamp, normalizedType, amount);
-
-          if (existingIds[idKey] || existingSigs[sig]) {
+          if (existingIds[idKey]) {
             skipped += 1;
             return;
           }
 
           existingIds[idKey] = true;
-          existingSigs[sig] = true;
 
           added.push({
             id: id,
@@ -1137,9 +1116,7 @@
           monthlyMonth: defaultMonth,
           monthlyAllMonths: false,
           monthlyAllYears: false,
-          topSellersMode: 'all',
-          topSellersYear: defaultYear,
-          topSellersMonth: defaultMonth,
+          empTop5Only: false,
           empSummaryMode: 'all',
           empSummaryYear: defaultYear,
           empSummaryMonth: defaultMonth,
@@ -1155,6 +1132,8 @@
           roster: [],
           owedOverrides: {},
           tipSettlements: {},
+          paidTipIds: {},
+          tipAdjustments: {},
           employeeFormUrl: DEFAULT_EMPLOYEE_CSV_URL,
           employeeFormAutoSync: true,
           employeeFormHeaders: [],
@@ -1188,9 +1167,7 @@
             monthlyMonth: Number.isFinite(Number(parsed.monthlyMonth)) ? Number(parsed.monthlyMonth) : fallbackMo,
             monthlyAllMonths: typeof parsed.monthlyAllMonths === 'boolean' ? parsed.monthlyAllMonths : defaults.monthlyAllMonths,
             monthlyAllYears: typeof parsed.monthlyAllYears === 'boolean' ? parsed.monthlyAllYears : defaults.monthlyAllYears,
-            topSellersMode: validModes.indexOf(parsed.topSellersMode) !== -1 ? parsed.topSellersMode : 'all',
-            topSellersYear: Number.isFinite(Number(parsed.topSellersYear)) ? Number(parsed.topSellersYear) : fallbackYr,
-            topSellersMonth: Number.isFinite(Number(parsed.topSellersMonth)) ? Number(parsed.topSellersMonth) : fallbackMo,
+            empTop5Only: parsed.empTop5Only === true,
             empSummaryMode: validModes.indexOf(parsed.empSummaryMode) !== -1 ? parsed.empSummaryMode : 'all',
             empSummaryYear: Number.isFinite(Number(parsed.empSummaryYear)) ? Number(parsed.empSummaryYear) : fallbackYr,
             empSummaryMonth: Number.isFinite(Number(parsed.empSummaryMonth)) ? Number(parsed.empSummaryMonth) : fallbackMo,
@@ -1206,6 +1183,8 @@
             roster: normalizeRosterList(parsed.roster),
             owedOverrides: normalizeOverridesMap(parsed.owedOverrides),
             tipSettlements: normalizeSettlementsMap(parsed.tipSettlements),
+            paidTipIds: Object.assign({}, parsed.paidTipIds),
+            tipAdjustments: Object.assign({}, parsed.tipAdjustments),
             employeeFormUrl: typeof parsed.employeeFormUrl === 'string' && parsed.employeeFormUrl.trim()
               ? parsed.employeeFormUrl.trim()
               : DEFAULT_EMPLOYEE_CSV_URL,
@@ -1236,7 +1215,6 @@
         editRosterPositionValue: ROSTER_ROLES[ROSTER_ROLES.length - 1],
         showRemoveRosterPicker: false,
         removeRosterSelectedId: '',
-        pendingDeleteRosterId: null,
         csvText: '',
         importReport: null,
         manualTxType: 'Deposit',
@@ -1292,7 +1270,6 @@
         state.showRemoveRosterPicker = false;
         state.removeRosterSelectedId = '';
         state.pendingDeleteId = null;
-        state.pendingDeleteRosterId = null;
         state.confirmClearRecords = false;
       }
 
@@ -1345,10 +1322,10 @@
         var safeDesc = typeof description === 'string' ? description : '';
 
         var saleByMatch = safeDesc.match(
-          /sale\s+by\s*:?\s*([A-Za-z0-9 .'-]+?)(?=\s*\(tip\s*:|\s*-\s*delivery\s+by|\s*\(|\s*$)/i
+          /sale\s+by\s*:?\s*([\p{L}\p{M}0-9 .'’-]+?)(?=\s*\(tip\s*:|\s*-\s*delivery\s+by|\s*\(|\s*$)/iu
         );
         var deliveryByMatch = safeDesc.match(
-          /delivery\s+by\s*:?\s*([A-Za-z0-9 .'-]+?)(?=\s*\(tip\s*:|\s*-\s*sale\s+by|\s*\(|\s*$)/i
+          /delivery\s+by\s*:?\s*([\p{L}\p{M}0-9 .'’-]+?)(?=\s*\(tip\s*:|\s*-\s*sale\s+by|\s*\(|\s*$)/iu
         );
         var tipMatch = safeDesc.match(
           /\(\s*tip\s*:\s*\$?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*\)/i
@@ -1590,8 +1567,6 @@
         var fallbackYear = availableYears[0] || currentYear;
         var activeMonthlyYear = availableYears.indexOf(state.monthlyYear) !== -1 ? state.monthlyYear : fallbackYear;
         var activeMonthlyMonth = state.monthlyMonth >= 1 && state.monthlyMonth <= 12 ? state.monthlyMonth : 12;
-        var activeTopSellersYear = availableYears.indexOf(state.topSellersYear) !== -1 ? state.topSellersYear : fallbackYear;
-        var activeTopSellersMonth = state.topSellersMonth >= 1 && state.topSellersMonth <= 12 ? state.topSellersMonth : 12;
         var activeEmpSummaryYear = availableYears.indexOf(state.empSummaryYear) !== -1 ? state.empSummaryYear : fallbackYear;
         var activeEmpSummaryMonth = state.empSummaryMonth >= 1 && state.empSummaryMonth <= 12 ? state.empSummaryMonth : 12;
         var activeRecordsFilterYear = availableYears.indexOf(state.recordsFilterYear) !== -1 ? state.recordsFilterYear : fallbackYear;
@@ -1602,7 +1577,6 @@
         var monthlyTips = 0;
         var monthlyDoclFees = 0;
 
-        var topSellersMap = {};
         var empSummaryMap = {};
         var periodFilteredRecords = [];
         var earnedByPerson = {};
@@ -1627,10 +1601,6 @@
             if (r.meta.hasDoCL) monthlyDoclFees += r.amount;
           }
 
-          if (matchesPeriod(state.topSellersMode, activeTopSellersYear, activeTopSellersMonth, r)) {
-            accumulateEmployeeRecordStats(topSellersMap, r);
-          }
-
           if (matchesPeriod(state.empSummaryMode, activeEmpSummaryYear, activeEmpSummaryMonth, r)) {
             accumulateEmployeeRecordStats(empSummaryMap, r);
           }
@@ -1648,11 +1618,11 @@
               earnedByPerson[personKey] = {
                 personKey: personKey,
                 person: displayNameByKey[personKey],
-                recordTipsTotal: 0,
+                unpaidTips: 0,
                 transactionCount: 0,
               };
             }
-            earnedByPerson[personKey].recordTipsTotal += r.meta.tipAmount;
+            if (!state.paidTipIds[tipId(r)]) earnedByPerson[personKey].unpaidTips += r.meta.tipAmount;
             earnedByPerson[personKey].transactionCount += 1;
           }
         }
@@ -1662,19 +1632,19 @@
           return a.name.localeCompare(b.name);
         }
 
-        var top5Sellers = Object.keys(topSellersMap)
-          .map(function (k) { return topSellersMap[k]; })
-          .filter(function (item) { return item.totalSaleCount > 0; })
-          .sort(sortBySalesThenName)
-          .slice(0, 5);
-
         var employeesSummaryList = Object.keys(empSummaryMap)
           .map(function (k) { return empSummaryMap[k]; })
           .sort(sortBySalesThenName);
 
+        if (state.empTop5Only) {
+          employeesSummaryList = employeesSummaryList
+            .filter(function (item) { return item.totalSaleCount > 0; })
+            .slice(0, 5);
+        }
+
         var nameMap = {};
         Object.keys(earnedByPerson).forEach(function (k) { nameMap[k] = true; });
-        Object.keys(state.owedOverrides).forEach(function (k) {
+        Object.keys(state.tipAdjustments).forEach(function (k) {
           if (k) {
             nameMap[k] = true;
             displayNameByKey[k] = displayNameByKey[k] || cleanPersonName(k);
@@ -1683,24 +1653,14 @@
 
         var tipsLedger = Object.keys(nameMap)
           .map(function (key) {
-            var fromRecords = earnedByPerson[key] ? earnedByPerson[key].recordTipsTotal : 0;
-            var settlement = state.tipSettlements[key] || {
-              settledBaseline: 0,
-              lastProcessedAt: null,
-            };
-            var computedOwed = Math.max(0, Number((fromRecords - settlement.settledBaseline).toFixed(2)));
-            var hasOverride = Object.prototype.hasOwnProperty.call(state.owedOverrides, key);
-            var owed = hasOverride
-              ? Math.max(0, Number(state.owedOverrides[key]) || 0)
-              : computedOwed;
+            var unpaid = earnedByPerson[key] ? earnedByPerson[key].unpaidTips : 0;
+            var owed = Math.max(0, Number((unpaid + (state.tipAdjustments[key] || 0)).toFixed(2)));
 
             return {
               personKey: key,
               person: displayNameByKey[key] || key,
-              fromRecords: fromRecords,
               owed: owed,
               transactionCount: earnedByPerson[key] ? earnedByPerson[key].transactionCount : 0,
-              lastProcessedAt: settlement.lastProcessedAt,
             };
           })
           .filter(function (row) {
@@ -1721,13 +1681,10 @@
           availableYears: availableYears,
           activeMonthlyYear: activeMonthlyYear,
           activeMonthlyMonth: activeMonthlyMonth,
-          activeTopSellersYear: activeTopSellersYear,
-          activeTopSellersMonth: activeTopSellersMonth,
           activeEmpSummaryYear: activeEmpSummaryYear,
           activeEmpSummaryMonth: activeEmpSummaryMonth,
           activeRecordsFilterYear: activeRecordsFilterYear,
           activeRecordsFilterMonth: activeRecordsFilterMonth,
-          top5Sellers: top5Sellers,
           employeesSummaryList: employeesSummaryList,
           periodMetrics: {
             monthlyDeposit: monthlyDeposit,
@@ -1745,7 +1702,7 @@
         document.documentElement.classList.add('dark');
       }
 
-      function renderMetricCard(title, value, highlight, valueColorClass) {
+      function renderMetricCard(title, value, valueColorClass) {
         var valClass = valueColorClass ? ' ' + valueColorClass : '';
         return (
           '<div class="metric-card rounded-2xl p-4 sm:p-5 shadow-sm" style="background-color: #36211A;">' +
@@ -1761,7 +1718,7 @@
         );
       }
 
-      function renderSegmentedButtons(items, isActiveFn, buildAttrsFn, customBg) {
+      function renderSegmentedButtons(items, isActiveFn, buildAttrsFn, customBg, afterFn) {
         var btnsHtml = items
           .map(function (item) {
             var active = isActiveFn(item);
@@ -1774,7 +1731,8 @@
                 : 'text-slate-400') +
               '">' +
               escapeHtml(item.label) +
-              '</button>'
+              '</button>' +
+              (afterFn ? afterFn(item) : '')
             );
           })
           .join('');
@@ -1799,6 +1757,10 @@
           { key: 'yearly', label: 'YEAR' },
         ];
 
+        if (prefix === 'emp') {
+          modes.push({ key: 'top5', label: 'TOP FIVE' });
+        }
+
         var yearOpts = years
           .map(function (yr) {
             return '<option value="' + yr + '"' + (yr === selectedYear ? ' selected' : '') + '>' + yr + '</option>';
@@ -1812,33 +1774,36 @@
           })
           .join('');
 
-        var controls =
+        function periodSelect(id, options) {
+          return '<select id="' + escapeHtml(id) + '" style="background-color: #36211A;" class="app-select rounded-lg border border-[#f05e1b] bg-slate-950 px-2.5 py-1 text-xs font-medium">' +
+            options +
+            '</select>';
+        }
+
+        return (
           '<div class="flex flex-wrap items-center gap-2">' +
           renderSegmentedButtons(
             modes,
-            function (m) { return currentMode === m.key; },
-            function (m) { return 'data-action="' + escapeHtml(prefix + '-mode-' + m.key) + '"'; },
-            '#36211A'
-          );
-
-        if (yearSelectId && (currentMode === 'yearly' || currentMode === 'monthly')) {
-          controls +=
-            '<select id="' +
-            escapeHtml(yearSelectId) +
-            '" style="background-color: #36211A;" class="app-select rounded-lg border border-[#f05e1b] bg-slate-950 px-2.5 py-1 text-xs font-medium">' +
-            yearOpts +
-            '</select>';
-        }
-        if (monthSelectId && currentMode === 'monthly') {
-          controls +=
-            '<select id="' +
-            escapeHtml(monthSelectId) +
-            '" style="background-color: #36211A;" class="app-select rounded-lg border border-[#f05e1b] bg-slate-950 px-2.5 py-1 text-xs font-medium">' +
-            monthOpts +
-            '</select>';
-        }
-        controls += '</div>';
-        return controls;
+            function (m) { return m.key === 'top5' ? Boolean(state.empTop5Only) : currentMode === m.key; },
+            function (m) {
+              var action = m.key === 'top5' ? 'emp-toggle-top5' : prefix + '-mode-' + m.key;
+              return 'data-action="' + escapeHtml(action) + '"' +
+                (m.key === 'top5' ? ' aria-pressed="' + Boolean(state.empTop5Only) + '"' : '');
+            },
+            '#36211A',
+            function (m) {
+              // Each dropdown sits right after its own button.
+              if (m.key === 'monthly' && monthSelectId && currentMode === 'monthly') {
+                return periodSelect(monthSelectId, monthOpts);
+              }
+              if (m.key === 'yearly' && yearSelectId && (currentMode === 'yearly' || currentMode === 'monthly')) {
+                return periodSelect(yearSelectId, yearOpts);
+              }
+              return '';
+            }
+          ) +
+          '</div>'
+        );
       }
 
       function renderTypeSwitcher(currentType) {
@@ -1961,13 +1926,6 @@
         );
       }
 
-      function buildTopSellersRowsHtml(topSellersList) {
-        if (!topSellersList || topSellersList.length === 0) {
-          return '';
-        }
-        return topSellersList.map(renderEmployeeStatsRowHtml).join('');
-      }
-
       function paginateItems(items, limitRaw, pageRaw) {
         var limit = sanitizeRecordLimit(limitRaw);
         var totalCount = items.length;
@@ -2047,26 +2005,6 @@
         );
       }
 
-function formatShortDate(isoDateStr) {
-  var parts = String(isoDateStr || '').split('-');
-  if (parts.length !== 3) return isoDateStr;
-  var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-  if (isNaN(d.getTime())) return isoDateStr;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-function formatDaysBadge(isoDateStr) {
-  if (typeof computeDaysSinceDate !== 'function') return null;
-  var days = computeDaysSinceDate(isoDateStr);
-  if (days === null || typeof days === 'undefined') {
-    return { text: '—', hasDays: false };
-  }
-  return {
-    text: days + (days === 1 ? ' DAY' : ' DAYS'),
-    hasDays: true
-  };
-}
-
 function formatDaysBadge(isoDateStr) {
   if (!isoDateStr) {
     return { text: '—', hasDays: false };
@@ -2137,7 +2075,7 @@ function formatDaysBadge(isoDateStr) {
     segments.push(days + ' ' + (days === 1 ? 'DAY' : 'DAYS'));
   }
 
-  var label = segments.length > 0 ? segments.join(' ') : '0 days';
+  var label = segments.join(' ');
   return {
     text: isFuture ? 'in ' + label : label,
     hasDays: true
@@ -2145,10 +2083,8 @@ function formatDaysBadge(isoDateStr) {
 }
 
 function renderDateAndDaysCell(member, fieldName, isoDateStr) {
-  var normDate = typeof toIsoDateString === 'function'
-    ? toIsoDateString(isoDateStr || '')
-    : (isoDateStr || '');
-  var badge = formatDaysBadge(normDate) || { text: '—', hasDays: false };
+  var normDate = toIsoDateString(isoDateStr || '');
+  var badge = formatDaysBadge(normDate);
   var daysTextClass = badge.hasDays ? 'text-white' : 'text-white/50';
   var displayLabel = normDate ? formatShortDate(normDate) : 'Pick date';
 
@@ -2329,11 +2265,9 @@ function renderDateAndDaysCell(member, fieldName, isoDateStr) {
     }
     if (badgeEl) {
       var badge = formatDaysBadge(newIso);
-      if (badge) {
-        badgeEl.textContent = badge.text;
-        badgeEl.classList.toggle('text-white', badge.hasDays);
-        badgeEl.classList.toggle('text-white/50', !badge.hasDays);
-      }
+      badgeEl.textContent = badge.text;
+      badgeEl.classList.toggle('text-white', badge.hasDays);
+      badgeEl.classList.toggle('text-white/50', !badge.hasDays);
     }
     if (pop) pop.classList.add('hidden');
     if (btn) btn.setAttribute('aria-expanded', 'false');
@@ -2443,7 +2377,7 @@ function renderDateAndDaysCell(member, fieldName, isoDateStr) {
 })();
 
 function formatShortDate(isoDateStr) {
-  var parts = isoDateStr.split('-');
+  var parts = String(isoDateStr || '').split('-');
   if (parts.length !== 3) return isoDateStr;
   var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   if (isNaN(d.getTime())) return isoDateStr;
@@ -2831,14 +2765,13 @@ function formatShortDate(isoDateStr) {
 
         var monthlyCardsHtml =
           '<section class="grid-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">' +
-          renderMetricCard(periodPrefix + ' Deposit', formatCurrency(pm.monthlyDeposit), false, 'text-emerald-400') +
-          renderMetricCard(periodPrefix + ' Withdraw', formatCurrency(pm.monthlyWithdraw), false, 'bright-red-num') +
-          renderMetricCard(periodPrefix + ' Tips', formatCurrency(pm.monthlyTips), false, 'text-purple-400') +
-          renderMetricCard(periodPrefix + ' DoCL Fees', formatCurrency(pm.monthlyDoclFees), false, 'bright-red-num') +
-          renderMetricCard(periodPrefix + ' Cash Flow', formatCurrency(pm.monthlyCashFlow), true, monthlyCashFlowColorClass) +
+          renderMetricCard(periodPrefix + ' Deposit', formatCurrency(pm.monthlyDeposit), 'text-emerald-400') +
+          renderMetricCard(periodPrefix + ' Withdraw', formatCurrency(pm.monthlyWithdraw), 'bright-red-num') +
+          renderMetricCard(periodPrefix + ' Tips', formatCurrency(pm.monthlyTips), 'text-purple-400') +
+          renderMetricCard(periodPrefix + ' DoCL Fees', formatCurrency(pm.monthlyDoclFees), 'bright-red-num') +
+          renderMetricCard(periodPrefix + ' Cash Flow', formatCurrency(Math.abs(pm.monthlyCashFlow)), monthlyCashFlowColorClass) +
           '</section>';
 
-        var topSellersRowsHtml = buildTopSellersRowsHtml(data.top5Sellers);
         var currentEmpLimit = sanitizeRecordLimit(state.empSummaryLimit);
         var empSummaryBuilt = buildEmployeeSummaryPageData(
           data.employeesSummaryList,
@@ -2847,15 +2780,6 @@ function formatShortDate(isoDateStr) {
           state.empSummaryPage
         );
         state.empSummaryPage = empSummaryBuilt.page;
-
-        var topSellersHeaderHtml =
-          '<tr style="background-color: #170D09;" class="border-b border-slate-800 bg-slate-950/50 text-xs uppercase tracking-wider text-slate-400">' +
-          '<th class="py-3 px-4 font-semibold">Name</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Sale Amount</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Tips</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Sale Count</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Deliveries</th>' +
-          '</tr>';
 
         var empSummaryHeaderHtml =
           '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
@@ -2904,28 +2828,6 @@ function formatShortDate(isoDateStr) {
           '</div>' +
           monthlyCardsHtml +
           '</section>' +
-          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
-          '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
-          '<div><h2 class="text-base font-semibold uppercase">TOP 5 SELLERS</h2></div>' +
-          '<div class="flex flex-wrap items-center gap-3">' +
-          renderModeSwitcher(
-            'top',
-            state.topSellersMode,
-            data.availableYears,
-            data.activeTopSellersYear,
-            MONTH_NAMES,
-            data.activeTopSellersMonth,
-            'top-sellers-year-select',
-            'top-sellers-month-select'
-          ) +
-          '</div>' +
-          '</div>' +
-          '<div class="table-outer overflow-hidden" style="background-color: #36211A; border-color: #f05e1b;">' +
-          '<div class="table-scroll"><table class="top-sellers-table w-full text-left border-collapse" style="background-color: #36211A;"><thead>' +
-          topSellersHeaderHtml +
-          '</thead><tbody id="top-sellers-tbody" class="divide-y divide-slate-800/70 text-sm" style="background-color: #36211A;">' +
-          topSellersRowsHtml +
-          '</tbody></table></div></div></section>' +
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
           '<div><h2 class="text-base font-semibold uppercase">EMPLOYEE STATISTICS</h2></div>' +
@@ -3082,8 +2984,7 @@ function formatShortDate(isoDateStr) {
           !state.showEditRosterPositionPicker &&
           !state.showRemoveRosterPicker &&
           !state.pendingDeleteId &&
-          !state.confirmClearRecords &&
-          !state.pendingDeleteRosterId
+          !state.confirmClearRecords
         ) {
           return '';
         }
@@ -3181,15 +3082,7 @@ function formatShortDate(isoDateStr) {
         var confirmAction = '';
         var confirmLabel = 'Confirm';
 
-        if (state.pendingDeleteRosterId) {
-          var targetRoster = state.roster.find(function (m) { return m.id === state.pendingDeleteRosterId; });
-          modalTitle = 'Remove Roster Member?';
-          modalMessage = targetRoster
-            ? 'Are you sure you want to remove "' + targetRoster.name + '" (' + normalizeRosterRole(targetRoster.position) + ') from the roster?'
-            : 'Are you sure you want to remove this member from the roster?';
-          confirmAction = 'confirm-delete-roster-member';
-          confirmLabel = 'Remove Member';
-        } else if (state.pendingDeleteId) {
+        if (state.pendingDeleteId) {
           var targetRec = data.recordsWithBalance.find(function (r) { return r.id === state.pendingDeleteId; });
           modalTitle = 'Delete Bank Record?';
           modalMessage = targetRec
@@ -3199,7 +3092,7 @@ function formatShortDate(isoDateStr) {
           confirmLabel = 'DELETE';
         } else if (state.confirmClearRecords) {
           modalTitle = 'Clear All Records?';
-          modalMessage = 'Are you sure you want to clear all records.';
+          modalMessage = 'Are you sure you want to clear all records? Tip payment history is kept, but manual tip edits are reset.';
           confirmAction = 'confirm-clear-records';
           confirmLabel = 'CLEAR RECORDS';
         }
@@ -3292,8 +3185,8 @@ function formatShortDate(isoDateStr) {
           '<button type="submit" class="px-4 py-2 rounded-xl bg-[#36211A] text-white border border-[#f05e1b] text-sm font-medium uppercase shadow-sm">IMPORT CSV</button>' +
           '<label for="manual-tx-type-select" class="sr-only">Transaction Type</label>' +
           '<select id="manual-tx-type-select" style="background-color: #36211A;" class="app-select rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-2 text-xs sm:text-sm font-medium">' +
-          '<option value="DEPOSIT"' + (activeManualType === 'DEPOSIT' ? ' selected' : '') + '>DEPOSIT</option>' +
-          '<option value="WITHDRAW"' + (activeManualType === 'WITHDRAW' ? ' selected' : '') + '>WITHDRAW</option>' +
+          '<option value="DEPOSIT"' + (activeManualType === 'Deposit' ? ' selected' : '') + '>DEPOSIT</option>' +
+          '<option value="WITHDRAW"' + (activeManualType === 'Withdraw' ? ' selected' : '') + '>WITHDRAW</option>' +
           '</select>' +
           '<label for="manual-tx-amount-input" class="sr-only">Amount</label>' +
           '<input id="manual-tx-amount-input" type="number" step="0.01" min="0.01" value="' +
@@ -3514,32 +3407,25 @@ function formatShortDate(isoDateStr) {
       }
 
       function getEmployeeInfoTotalPages() {
-        return buildEmployeeInfoPageData(
-          state.employeeFormHeaders,
-          state.employeeFormRows,
-          state.employeeInfoSearch,
-          state.employeeInfoLimit,
-          state.employeeInfoPage
-        ).totalPages;
+        return currentInfoPage().totalPages;
       }
 
       function getEmployeeSummaryTotalPages() {
-        return buildEmployeeSummaryPageData(
-          computeData().employeesSummaryList,
-          state.employeeSearch,
-          state.empSummaryLimit,
-          state.empSummaryPage
-        ).totalPages;
+        return currentSummaryPage().totalPages;
       }
 
       function getBankRecordsTotalPages() {
-        return buildBankRecordsPageData(
-          computeData().periodFilteredRecords,
-          state.recordsSearch,
-          state.recordsLimit,
-          state.recordsPage
-        ).totalPages;
+        return currentRecordsPage().totalPages;
       }
+
+      function currentSummaryPage() {
+          return buildEmployeeSummaryPageData(
+            computeData().employeesSummaryList,
+            state.employeeSearch,
+            state.empSummaryLimit,
+            state.empSummaryPage
+          );
+        }
 
       function syncEmployeeSummaryView() {
         var data = computeData();
@@ -3555,14 +3441,8 @@ function formatShortDate(isoDateStr) {
         if (tbody) tbody.innerHTML = empBuilt.html;
 
         replaceElementHtml('employee-summary-pagination', renderEmployeeSummaryPaginationHtml(empBuilt));
-        bindPaginationInput('employee-summary-page-input', function () {
-          return buildEmployeeSummaryPageData(
-            computeData().employeesSummaryList,
-            state.employeeSearch,
-            state.empSummaryLimit,
-            state.empSummaryPage
-          );
-        }, 'empSummaryPage', syncEmployeeSummaryView);
+        applyMobileTableLabels();
+        bindPaginationInput('employee-summary-page-input', currentSummaryPage, 'empSummaryPage', syncEmployeeSummaryView);
       }
 
       function syncRosterTableView() {
@@ -3570,16 +3450,16 @@ function formatShortDate(isoDateStr) {
         var tbody = document.getElementById('roster-tbody');
         if (tbody) tbody.innerHTML = buildRosterTableHtml();
         bindRosterDateInputs();
+        applyMobileTableLabels();
       }
 
       function addRosterMember() {
         var availableNames = getAvailableEmployeeNamesForRoster('', null);
         var selectedName = String(state.rosterNameInput || '').replace(/\s+/g, ' ').trim();
-        var manualEntryMode = availableNames.length === 0;
         var duplicateName = (state.roster || []).some(function (member) {
           return String(member.name || '').trim().toLowerCase() === selectedName.toLowerCase();
         });
-        if (!selectedName || (!manualEntryMode && availableNames.indexOf(selectedName) === -1) || duplicateName) {
+        if (!selectedName || availableNames.indexOf(selectedName) === -1 || duplicateName) {
           setRosterFeedbackWithTimeout(
             'error',
             duplicateName ? 'That employee is already on the roster.' : 'Select an Employee.',
@@ -3655,6 +3535,16 @@ function formatShortDate(isoDateStr) {
         syncRosterTableView();
       }
 
+      function currentInfoPage() {
+          return buildEmployeeInfoPageData(
+            state.employeeFormHeaders,
+            state.employeeFormRows,
+            state.employeeInfoSearch,
+            state.employeeInfoLimit,
+            state.employeeInfoPage
+          );
+        }
+
       function syncEmployeeInfoTableView() {
         var infoBuilt = buildEmployeeInfoPageData(
           state.employeeFormHeaders,
@@ -3669,16 +3559,18 @@ function formatShortDate(isoDateStr) {
         if (tbody) tbody.innerHTML = infoBuilt.tbodyHtml;
 
         replaceElementHtml('employee-info-pagination', renderEmployeeInfoPaginationHtml(infoBuilt));
-        bindPaginationInput('employee-info-page-input', function () {
-          return buildEmployeeInfoPageData(
-            state.employeeFormHeaders,
-            state.employeeFormRows,
-            state.employeeInfoSearch,
-            state.employeeInfoLimit,
-            state.employeeInfoPage
-          );
-        }, 'employeeInfoPage', syncEmployeeInfoTableView);
+        applyMobileTableLabels();
+        bindPaginationInput('employee-info-page-input', currentInfoPage, 'employeeInfoPage', syncEmployeeInfoTableView);
       }
+
+      function currentRecordsPage() {
+          return buildBankRecordsPageData(
+            computeData().periodFilteredRecords,
+            state.recordsSearch,
+            state.recordsLimit,
+            state.recordsPage
+          );
+        }
 
       function syncBankRecordsView() {
         var data = computeData();
@@ -3694,14 +3586,8 @@ function formatShortDate(isoDateStr) {
         if (tbody) tbody.innerHTML = recBuilt.html;
 
         replaceElementHtml('bank-records-pagination', renderBankRecordsPaginationHtml(recBuilt));
-        bindPaginationInput('bank-records-page-input', function () {
-          return buildBankRecordsPageData(
-            computeData().periodFilteredRecords,
-            state.recordsSearch,
-            state.recordsLimit,
-            state.recordsPage
-          );
-        }, 'recordsPage', syncBankRecordsView);
+        applyMobileTableLabels();
+        bindPaginationInput('bank-records-page-input', currentRecordsPage, 'recordsPage', syncBankRecordsView);
       }
 
       function stepPage(pageKey, delta, getTotalPagesFn, syncFn) {
@@ -3742,8 +3628,16 @@ function formatShortDate(isoDateStr) {
         });
       }
 
-      function applyEmployeeFormCsv(csvText, sourceLabel) {
+      function applyEmployeeFormCsv(csvText, isBackground) {
         var parsed = normalizeEmployeeFormCsv(csvText);
+        if (isBackground) {
+          if (parsed.error) return;
+          if (JSON.stringify([parsed.headers, parsed.rows]) === JSON.stringify([state.employeeFormHeaders, state.employeeFormRows])) {
+            state.employeeFormLastSync = new Date().toLocaleString();
+            persistState();
+            return;
+          }
+        }
         if (parsed.error) {
           state.employeeInfoStatus = { type: 'error', message: parsed.error };
           render();
@@ -3773,7 +3667,9 @@ function formatShortDate(isoDateStr) {
           };
         }
         persistState();
-        render();
+        // Don't redraw under someone who is typing or has a picker or dialog open.
+        var busy = document.querySelector('input:focus, select:focus, textarea:focus, [data-date-popover]:not(.hidden), #confirm-modal-backdrop');
+        if (!isBackground || !busy) render();
       }
 
       function fetchEmployeeCsvViaGoogleVisualization(publishedCsvUrl) {
@@ -3909,7 +3805,7 @@ function formatShortDate(isoDateStr) {
           return fetchEmployeeCsvViaGoogleVisualization(requestedUrl);
         }).then(function (csvText) {
           if (String(state.employeeFormUrl || '').trim() !== requestedUrl) return;
-          applyEmployeeFormCsv(csvText, 'Google Sheets');
+          applyEmployeeFormCsv(csvText, isBackground);
         }).catch(function (error) {
           if (!isBackground) {
             var reason = error && error.message ? ' (' + error.message + ')' : '';
@@ -3937,21 +3833,48 @@ function formatShortDate(isoDateStr) {
         }
       }
 
-      function settleTipRow(row, nowStr) {
-        // Advance the settled baseline only by the amount actually paid. If a
-        // manual owed override is lower than recorded tips, leave the unpaid
-        // portion outstanding after the override is cleared.
-        var previousSettlement = state.tipSettlements[row.personKey] || {};
-        var previousBaseline = Number(previousSettlement.settledBaseline) || 0;
-        var amountPaid = Math.max(0, Number(row.owed) || 0);
-        var recordedTotal = Math.max(0, Number(row.fromRecords) || 0);
-        var nextBaseline = Math.min(recordedTotal, previousBaseline + amountPaid);
-        delete state.owedOverrides[row.personKey];
-        delete state.owedOverrides[row.person];
-        state.tipSettlements[row.personKey] = {
-          settledBaseline: Number(nextBaseline.toFixed(2)),
-          lastProcessedAt: nowStr,
-        };
+      function tipId(record) {
+        return String(record.id).trim().toLowerCase();
+      }
+
+      function recordsSoldBy(personKey) {
+        return state.records.filter(function (r) {
+          return normalizePersonKey(parseDescriptionMetadata(r.description).saleBy) === personKey;
+        });
+      }
+
+      function unpaidTipsFor(personKey) {
+        return recordsSoldBy(personKey).reduce(function (sum, r) {
+          return state.paidTipIds[tipId(r)] ? sum : sum + parseDescriptionMetadata(r.description).tipAmount;
+        }, 0);
+      }
+
+      function settleTipRow(row) {
+        recordsSoldBy(row.personKey).forEach(function (r) { state.paidTipIds[tipId(r)] = true; });
+        delete state.tipAdjustments[row.personKey];
+      }
+
+      // One-time conversion of the old baseline/override data.
+      function migrateTipData() {
+        Object.keys(state.tipSettlements).forEach(function (key) {
+          var left = state.tipSettlements[key].settledBaseline;
+          recordsSoldBy(key)
+            .sort(function (a, b) { return parseTimestampSortValue(a.timestamp) - parseTimestampSortValue(b.timestamp); })
+            .forEach(function (r) {
+              var tip = parseDescriptionMetadata(r.description).tipAmount;
+              if (tip > 0 && tip <= left + 0.005) {
+                state.paidTipIds[tipId(r)] = true;
+                left -= tip;
+              }
+            });
+          if (left > 0.005) state.tipAdjustments[key] = -Number(left.toFixed(2));
+        });
+        Object.keys(state.owedOverrides).forEach(function (key) {
+          state.tipAdjustments[key] = Number((state.owedOverrides[key] - unpaidTipsFor(key)).toFixed(2));
+        });
+        state.tipSettlements = {};
+        state.owedOverrides = {};
+        persistState();
       }
 
       function bindSelectChange(id, handler) {
@@ -3983,7 +3906,7 @@ function formatShortDate(isoDateStr) {
         if (parsedAmount === null || parsedAmount <= 0) {
           state.manualTxFeedback = {
             type: 'error',
-            message: 'PASTE A VALID CSV.',
+            message: 'Enter a valid amount.',
           };
           render();
           return;
@@ -4072,15 +3995,6 @@ function formatShortDate(isoDateStr) {
             persistState();
           }
           render();
-        } else if (action === 'confirm-delete-roster-member') {
-          var deleteRosterId = state.pendingDeleteRosterId;
-          resetModalState();
-          if (deleteRosterId) {
-            state.roster = state.roster.filter(function (m) { return m.id !== deleteRosterId; });
-            state.rosterNameInput = '';
-            persistState();
-          }
-          render();
         } else if (action === 'empinfo-clear-responses') {
           if (!Array.isArray(state.employeeFormRows) || state.employeeFormRows.length === 0) return;
           state.employeeFormHeaders = [];
@@ -4090,16 +4004,6 @@ function formatShortDate(isoDateStr) {
           state.employeeInfoStatus = { type: 'success', message: 'Cleared synced form responses.' };
           persistState();
           render();
-        } else if (action === 'empinfo-go-page') {
-          applyManualPage('employee-info-page-input', function () {
-            return buildEmployeeInfoPageData(
-              state.employeeFormHeaders,
-              state.employeeFormRows,
-              state.employeeInfoSearch,
-              state.employeeInfoLimit,
-              state.employeeInfoPage
-            );
-          }, 'employeeInfoPage', syncEmployeeInfoTableView);
         } else if (action === 'empinfo-prev-page') {
           stepPage('employeeInfoPage', -1, getEmployeeInfoTotalPages, syncEmployeeInfoTableView);
         } else if (action === 'empinfo-next-page') {
@@ -4122,8 +4026,9 @@ function formatShortDate(isoDateStr) {
           }
           persistState();
           render();
-        } else if (action === 'top-mode-monthly' || action === 'top-mode-yearly' || action === 'top-mode-all') {
-          state.topSellersMode = action.replace('top-mode-', '');
+        } else if (action === 'emp-toggle-top5') {
+          state.empTop5Only = !state.empTop5Only;
+          state.empSummaryPage = 1;
           persistState();
           render();
         } else if (action === 'emp-mode-monthly' || action === 'emp-mode-yearly' || action === 'emp-mode-all') {
@@ -4131,15 +4036,6 @@ function formatShortDate(isoDateStr) {
           state.empSummaryPage = 1;
           persistState();
           render();
-        } else if (action === 'emp-go-page') {
-          applyManualPage('employee-summary-page-input', function () {
-            return buildEmployeeSummaryPageData(
-              computeData().employeesSummaryList,
-              state.employeeSearch,
-              state.empSummaryLimit,
-              state.empSummaryPage
-            );
-          }, 'empSummaryPage', syncEmployeeSummaryView);
         } else if (action === 'emp-prev-page') {
           stepPage('empSummaryPage', -1, getEmployeeSummaryTotalPages, syncEmployeeSummaryView);
         } else if (action === 'emp-next-page') {
@@ -4154,15 +4050,6 @@ function formatShortDate(isoDateStr) {
           state.recordsPage = 1;
           persistState();
           render();
-        } else if (action === 'rec-go-page') {
-          applyManualPage('bank-records-page-input', function () {
-            return buildBankRecordsPageData(
-              computeData().periodFilteredRecords,
-              state.recordsSearch,
-              state.recordsLimit,
-              state.recordsPage
-            );
-          }, 'recordsPage', syncBankRecordsView);
         } else if (action === 'rec-prev-page') {
           stepPage('recordsPage', -1, getBankRecordsTotalPages, syncBankRecordsView);
         } else if (action === 'rec-next-page') {
@@ -4174,8 +4061,7 @@ function formatShortDate(isoDateStr) {
           render();
         } else if (action === 'confirm-clear-records') {
           state.records = [];
-          state.owedOverrides = {};
-          state.tipSettlements = {};
+          state.tipAdjustments = {};
           state.recordsPage = 1;
           state.empSummaryPage = 1;
           state.editingId = null;
@@ -4208,6 +4094,10 @@ function formatShortDate(isoDateStr) {
           var deleteId = state.pendingDeleteId;
           resetModalState();
           if (deleteId) {
+            state.records.filter(function (r) { return r.id === deleteId; }).forEach(function (r) {
+              var key = normalizePersonKey(parseDescriptionMetadata(r.description).saleBy);
+              if (state.tipAdjustments[key] < 0) delete state.tipAdjustments[key];
+            });
             state.records = state.records.filter(function (r) { return r.id !== deleteId; });
             persistState();
             if (state.editingId === deleteId) state.editingId = null;
@@ -4230,7 +4120,7 @@ function formatShortDate(isoDateStr) {
           var pLedger = computeData().tipsLedger;
           var row = pLedger.find(function (item) { return item.personKey === person; });
           if (row && row.owed > 0) {
-            settleTipRow(row, new Date().toLocaleString());
+            settleTipRow(row);
             persistState();
             render();
           }
@@ -4238,9 +4128,8 @@ function formatShortDate(isoDateStr) {
           var computed = computeData();
           if (computed.totalOwedTips <= 0) return;
           var allLedger = computed.tipsLedger;
-          var nowLabel = new Date().toLocaleString();
           allLedger.forEach(function (row) {
-            if (row.owed > 0) settleTipRow(row, nowLabel);
+            if (row.owed > 0) settleTipRow(row);
           });
           persistState();
           render();
@@ -4250,6 +4139,13 @@ function formatShortDate(isoDateStr) {
       function bindRootDelegation() {
         if (rootListenersBound) return;
         rootListenersBound = true;
+
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && state.mobileNavOpen) {
+            state.mobileNavOpen = false;
+            render();
+          }
+        });
 
         var appEl = document.getElementById('app');
         appEl.addEventListener('click', function (e) {
@@ -4283,25 +4179,6 @@ function formatShortDate(isoDateStr) {
       }
 
       function bindViewEvents() {
-        if (state.mobileNavOpen) {
-          document.addEventListener('keydown', function closeMobileMenuOnEscape(e) {
-            if (e.key === 'Escape') {
-              state.mobileNavOpen = false;
-              document.removeEventListener('keydown', closeMobileMenuOnEscape);
-              render();
-            }
-          });
-        }
-        bindSelectChange('top-sellers-year-select', function (e) {
-          state.topSellersYear = parseInt(e.target.value, 10) || new Date().getFullYear();
-          persistState();
-          render();
-        });
-        bindSelectChange('top-sellers-month-select', function (e) {
-          state.topSellersMonth = parseInt(e.target.value, 10) || 1;
-          persistState();
-          render();
-        });
         bindSelectChange('emp-summary-year-select', function (e) {
           state.empSummaryYear = parseInt(e.target.value, 10) || new Date().getFullYear();
           state.empSummaryPage = 1;
@@ -4325,14 +4202,7 @@ function formatShortDate(isoDateStr) {
           state.empSummaryPage = 1;
           syncEmployeeSummaryView();
         });
-        bindPaginationInput('employee-summary-page-input', function () {
-          return buildEmployeeSummaryPageData(
-            computeData().employeesSummaryList,
-            state.employeeSearch,
-            state.empSummaryLimit,
-            state.empSummaryPage
-          );
-        }, 'empSummaryPage', syncEmployeeSummaryView);
+        bindPaginationInput('employee-summary-page-input', currentSummaryPage, 'empSummaryPage', syncEmployeeSummaryView);
 
         bindSelectChange('roster-name-select', function (e) {
           state.rosterNameInput = e.target.value;
@@ -4418,7 +4288,7 @@ function formatShortDate(isoDateStr) {
             }
             var reader = new FileReader();
             reader.onload = function () {
-              applyEmployeeFormCsv(String(reader.result || ''), 'CSV file');
+              applyEmployeeFormCsv(String(reader.result || ''), false);
             };
             reader.onerror = function () {
               state.employeeInfoStatus = { type: 'error', message: 'The selected CSV file could not be read.' };
@@ -4438,15 +4308,7 @@ function formatShortDate(isoDateStr) {
           persistState();
           syncEmployeeInfoTableView();
         });
-        bindPaginationInput('employee-info-page-input', function () {
-          return buildEmployeeInfoPageData(
-            state.employeeFormHeaders,
-            state.employeeFormRows,
-            state.employeeInfoSearch,
-            state.employeeInfoLimit,
-            state.employeeInfoPage
-          );
-        }, 'employeeInfoPage', syncEmployeeInfoTableView);
+        bindPaginationInput('employee-info-page-input', currentInfoPage, 'employeeInfoPage', syncEmployeeInfoTableView);
 
         bindSelectChange('records-filter-year-select', function (e) {
           state.recordsFilterYear = parseInt(e.target.value, 10) || new Date().getFullYear();
@@ -4471,14 +4333,7 @@ function formatShortDate(isoDateStr) {
           persistState();
           syncBankRecordsView();
         });
-        bindPaginationInput('bank-records-page-input', function () {
-          return buildBankRecordsPageData(
-            computeData().periodFilteredRecords,
-            state.recordsSearch,
-            state.recordsLimit,
-            state.recordsPage
-          );
-        }, 'recordsPage', syncBankRecordsView);
+        bindPaginationInput('bank-records-page-input', currentRecordsPage, 'recordsPage', syncBankRecordsView);
 
         bindSelectChange('manual-tx-type-select', function (e) {
           state.manualTxType = normalizeTxType(e.target.value);
@@ -4489,15 +4344,15 @@ function formatShortDate(isoDateStr) {
         bindInput('manual-tx-desc-input', function (e) {
           state.manualTxDescription = e.target.value;
         });
-        var manualDescInput = document.getElementById('manual-tx-desc-input');
-        if (manualDescInput) {
-          manualDescInput.addEventListener('keydown', function (kd) {
+        ['manual-tx-amount-input', 'manual-tx-desc-input'].forEach(function (inputId) {
+          var el = document.getElementById(inputId);
+          if (el) el.addEventListener('keydown', function (kd) {
             if (kd.key === 'Enter') {
               kd.preventDefault();
               addManualTransaction();
             }
           });
-        }
+        });
 
         bindInput('csv-textarea', function (e) {
           state.csvText = e.target.value;
@@ -4566,7 +4421,7 @@ function formatShortDate(isoDateStr) {
       function saveOwedEdit(personKey) {
         var parsed = parseNum(state.editOwedValue);
         if (parsed === null || parsed < 0) return;
-        state.owedOverrides[personKey] = Number(parsed.toFixed(2));
+        state.tipAdjustments[personKey] = Number((parsed - unpaidTipsFor(personKey)).toFixed(2));
         persistState();
         state.editingOwedPerson = null;
         state.editOwedValue = '';
@@ -4575,14 +4430,12 @@ function formatShortDate(isoDateStr) {
 
       function importCsv() {
         var existingIds = {};
-        var existingSigs = {};
         state.records.forEach(function (r) {
           var idKey = String(r.id).trim().toLowerCase();
           existingIds[idKey] = true;
-          existingSigs[buildTxSignature(idKey, r.timestamp, normalizeTxType(r.type), r.amount)] = true;
         });
 
-        var result = parseRecordsFromCsvText(state.csvText, existingIds, existingSigs);
+        var result = parseRecordsFromCsvText(state.csvText, existingIds);
 
         var warnings = (result.warnings || []).slice();
         if (result.added.length > 0) {
@@ -4613,12 +4466,13 @@ function formatShortDate(isoDateStr) {
           skipped: result.skipped,
           errors: result.errors,
           warnings: warnings,
-        }, 4000);
+        }, result.errors.length || warnings.length ? 0 : 4000);
         render();
       }
 
       bindRootDelegation();
       configureAutoSyncTimer();
+      migrateTipData();
       render();
       if (String(state.employeeFormUrl || '').trim()) {
         syncGoogleFormResponses(state.employeeFormRows.length > 0);
