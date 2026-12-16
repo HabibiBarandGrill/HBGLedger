@@ -1373,8 +1373,6 @@
         editAmountValue: '',
         pendingDeleteId: null,
         confirmClearRecords: false,
-        editingOwedPerson: null,
-        editOwedValue: '',
         employeeInfoSearch: '',
         employeeInfoStatus: null,
         employeeInfoSyncing: false,
@@ -3405,25 +3403,10 @@ function formatShortDate(isoDateStr) {
           ? ''
           : ledger
               .map(function (row) {
-                var isEditingOwed = state.editingOwedPerson === row.personKey;
-                var owedCell = isEditingOwed
-                  ? '<div class="inline-flex items-center justify-center gap-1.5">' +
-                    '<input id="edit-owed-input" type="number" step="0.01" min="0" value="' +
-                    escapeHtml(state.editOwedValue) +
-                    '" class="w-24 rounded-lg border border-slate-600 bg-slate-950 text-slate-100 px-2 py-1 text-right text-xs" />' +
-                    '<button type="button" data-action="save-owed" data-person="' +
-                    escapeHtml(row.personKey) +
-                    '" class="px-2 py-1 rounded-lg bg-[#36211A] border border-[#f05e1b] text-xs font-medium">SAVE</button>' +
-                    '<button type="button" data-action="cancel-owed" class="px-2 py-1 rounded-lg bg-[#36211A] border border-[#f05e1b] text-xs font-medium">CANCEL</button>' +
-                    '</div>'
-                  : '<div class="inline-flex items-center justify-center gap-2">' +
-                    '<span class="font-normal text-[#ff2a2a] bright-red-num">' +
-                    escapeHtml(formatCurrency(row.owed)) +
-                    '</span>' +
-                    '<button type="button" data-action="start-owed-edit" data-person="' +
-                    escapeHtml(row.personKey) +
-                    '" class="px-2 py-0.5 rounded-lg text-xs font-medium border border-[#f05e1b]">EDIT</button>' +
-                    '</div>';
+                var owedCell =
+                  '<span class="font-normal text-[#ff2a2a] bright-red-num">' +
+                  escapeHtml(formatCurrency(row.owed)) +
+                  '</span>';
 
                 return (
                   '<tr class="hover:bg-slate-800/40 transition-colors">' +
@@ -4274,19 +4257,6 @@ function formatShortDate(isoDateStr) {
             if (state.editingId === deleteId) state.editingId = null;
           }
           render();
-        } else if (action === 'start-owed-edit') {
-          var ledger = computeData().tipsLedger;
-          var oRow = ledger.find(function (item) { return item.personKey === person; });
-          if (oRow) {
-            state.editingOwedPerson = person;
-            state.editOwedValue = String(oRow.owed);
-            render();
-          }
-        } else if (action === 'save-owed') {
-          saveOwedEdit(person);
-        } else if (action === 'cancel-owed') {
-          state.editingOwedPerson = null;
-          render();
         } else if (action === 'process-person') {
           var pLedger = computeData().tipsLedger;
           var row = pLedger.find(function (item) { return item.personKey === person; });
@@ -4554,18 +4524,6 @@ function formatShortDate(isoDateStr) {
           });
         }
 
-        var editOwedInput = document.getElementById('edit-owed-input');
-        if (editOwedInput) {
-          editOwedInput.focus();
-          editOwedInput.addEventListener('input', function (e) { state.editOwedValue = e.target.value; });
-          editOwedInput.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' && state.editingOwedPerson) saveOwedEdit(state.editingOwedPerson);
-            if (e.key === 'Escape') {
-              state.editingOwedPerson = null;
-              render();
-            }
-          });
-        }
       }
 
       function saveEdit(id) {
@@ -4591,16 +4549,6 @@ function formatShortDate(isoDateStr) {
         persistState();
         state.editingId = null;
         state.editAmountValue = '';
-        render();
-      }
-
-      function saveOwedEdit(personKey) {
-        var parsed = parseNum(state.editOwedValue);
-        if (parsed === null || parsed < 0) return;
-        state.tipAdjustments[personKey] = Number((parsed - unpaidTipsFor(personKey)).toFixed(2));
-        persistState();
-        state.editingOwedPerson = null;
-        state.editOwedValue = '';
         render();
       }
 
