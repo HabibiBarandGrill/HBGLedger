@@ -351,6 +351,8 @@
         ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
         : null;
       window.habibiSupabase = client;
+      window.habibiRole = 'unknown';
+      window.habibiUsername = '';
       window.habibiSetSyncStatus = function (message, isError) {
         var el = document.getElementById('habibi-sync-status');
         if (el) { el.textContent = message; el.style.color = isError ? '#fca5a5' : '#86efac'; }
@@ -397,12 +399,22 @@
       };
       async function finishLogin(session) {
         try {
+          var loginName = (session.user.email || '').split('@')[0].toLowerCase();
+          var appRole = session.user.app_metadata && session.user.app_metadata.role;
+          // Existing manager account is recognised by its provisioned login alias.
+          // DoCL must be explicitly assigned the docl role in Supabase app_metadata.
+          if (!appRole && loginName === 'manager') appRole = 'manager';
+          if (appRole !== 'manager' && appRole !== 'docl') {
+            throw new Error('This account has no ledger access role. Ask the manager to assign its role in Supabase.');
+          }
+          window.habibiRole = appRole;
+          window.habibiUsername = loginName;
           message('Loading shared ledger…', false);
           await loadSharedState();
           authBox.style.display = 'none';
           appEl.style.display = 'block';
           sessionBar.style.display = 'flex';
-          document.getElementById('habibi-session-username').textContent = (session.user.user_metadata && session.user.user_metadata.username) || (session.user.email || 'Staff').split('@')[0];
+          document.getElementById('habibi-session-username').textContent = window.habibiUsername || (session.user.email || 'Staff').split('@')[0];
           window.habibiSetSyncStatus('Connected', false);
           window.habibiSupabaseReadyResolve();
         } catch (err) {
@@ -3457,7 +3469,9 @@ function formatShortDate(isoDateStr) {
           bodyContent = renderTipsView(data);
         }
 
-        var navHtml = NAV_TABS.map(function (tab) {
+        var visibleTabs = NAV_TABS.filter(function (tab) { return !(window.habibiRole === 'docl' && tab.key === 'employees'); });
+        if (window.habibiRole === 'docl' && state.activeTab === 'employees') state.activeTab = 'dashboard';
+        var navHtml = visibleTabs.map(function (tab) {
           var isActive = state.activeTab === tab.key;
           return (
             '<button type="button" data-action="' +
@@ -3472,7 +3486,7 @@ function formatShortDate(isoDateStr) {
           );
         }).join('');
 
-        var mobileNavHtml = NAV_TABS.map(function (tab) {
+        var mobileNavHtml = visibleTabs.map(function (tab) {
           var isActive = state.activeTab === tab.key;
           return (
             '<button type="button" data-action="' +
@@ -3508,6 +3522,26 @@ function formatShortDate(isoDateStr) {
           '</main>' +
           renderConfirmModal(data) +
           '</div>';
+
+        if (window.habibiRole === 'docl') {
+          // DoCL can navigate and read, but cannot activate any application action.
+          // All interactive form controls are disabled; navigation remains available.
+          var readOnlyButtons = document.querySelectorAll('#app button');
+          readOnlyButtons.forEach(function (button) {
+            var action = button.getAttribute('data-action') || '';
+            if (action.indexOf('tab-') === 0 || action === 'toggle-mobile-menu') return;
+            button.disabled = true;
+            button.setAttribute('aria-disabled', 'true');
+            button.style.opacity = '0.55';
+            button.style.cursor = 'not-allowed';
+          });
+          document.querySelectorAll('#app input, #app select, #app textarea').forEach(function (control) {
+            control.disabled = true;
+            control.setAttribute('aria-disabled', 'true');
+          });
+          var employeeTab = document.querySelector('#app [data-action="tab-employees"]');
+          if (employeeTab) employeeTab.remove();
+        }
 
         applyMobileTableLabels();
         bindViewEvents();
