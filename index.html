@@ -368,6 +368,13 @@
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {}
       }
       async function loadSharedState() {
+        if (window.habibiRole === 'docl') {
+          var safeResult = await client.rpc('get_docl_ledger_state');
+          if (safeResult.error) throw safeResult.error;
+          var safeState = safeResult.data;
+          if (safeState && typeof safeState === 'object') writeLocalState(safeState);
+          return;
+        }
         var result = await client.from('habibi_ledger_state').select('state').eq('id', 1).maybeSingle();
         if (result.error) throw result.error;
         if (result.data && result.data.state && typeof result.data.state === 'object') {
@@ -383,7 +390,7 @@
       var saveTimer = null;
       var saveChain = Promise.resolve();
       window.habibiQueueSharedSave = function (payload) {
-        if (!client) return;
+        if (!client || window.habibiRole === 'docl') return;
         window.habibiSetSyncStatus('Saving…', false);
         if (saveTimer) clearTimeout(saveTimer);
         saveTimer = setTimeout(function () {
@@ -4321,6 +4328,11 @@ function formatShortDate(isoDateStr) {
           }
           var actionEl = e.target.closest('[data-action]');
           if (actionEl) {
+            if (window.habibiRole === 'docl' && !/^tab-|^toggle-mobile-menu$/.test(actionEl.getAttribute('data-action') || '')) {
+              e.preventDefault();
+              e.stopPropagation();
+              return;
+            }
             handleAction(
               actionEl.getAttribute('data-action'),
               actionEl.getAttribute('data-id'),
