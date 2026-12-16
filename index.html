@@ -317,10 +317,139 @@
   </style>
 </head>
 <body class="antialiased bg-[#171717] text-slate-100 transition-colors duration-200">
-  <div id="app"></div>
+  <div id="habibi-auth" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#171717;color:#fff;font-family:Ubuntu,system-ui,sans-serif;">
+    <form id="habibi-auth-form" style="width:100%;max-width:420px;background:#24150f;border:1px solid #f05e1b;border-radius:16px;padding:28px;box-shadow:0 20px 60px #0008;">
+      <div style="font-size:22px;font-weight:700;color:#fff1dc;margin-bottom:6px;">HABIBI BAR &amp; GRILL</div>
+      <div style="color:#f05e1b;letter-spacing:.2em;font-size:12px;font-weight:700;margin-bottom:24px;">STAFF LEDGER LOGIN</div>
+      <label for="habibi-username" style="display:block;font-size:13px;margin:12px 0 6px;">Username</label>
+      <input id="habibi-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required pattern="[A-Za-z0-9._-]{3,32}" title="Use 3–32 letters, numbers, dots, underscores or hyphens." style="box-sizing:border-box;width:100%;padding:12px;border-radius:8px;background:#171717;color:white;border:1px solid #68402d;" />
+      <label for="habibi-password" style="display:block;font-size:13px;margin:14px 0 6px;">Password</label>
+      <input id="habibi-password" type="password" autocomplete="current-password" required style="box-sizing:border-box;width:100%;padding:12px;border-radius:8px;background:#171717;color:white;border:1px solid #68402d;" />
+      <button id="habibi-login-button" type="submit" style="width:100%;margin-top:20px;padding:12px;border:0;border-radius:8px;background:#f05e1b;color:#160d09;font-weight:700;cursor:pointer;">Sign in</button>
+      <div id="habibi-auth-message" role="status" style="font-size:13px;line-height:1.5;color:#fbbf24;margin-top:14px;">Use the username and password provided by your manager. No email address is needed.</div>
+    </form>
+  </div>
+  <div id="habibi-session-bar" style="display:none;position:fixed;z-index:50;top:8px;right:12px;align-items:center;gap:10px;padding:7px 10px;border:1px solid #75401f;border-radius:10px;background:#170D09;color:#fff1dc;font:12px Ubuntu,system-ui,sans-serif;">
+    <span id="habibi-session-username"></span><span id="habibi-sync-status" style="color:#86efac;">Connected</span>
+    <button id="habibi-signout" type="button" style="border:1px solid #f05e1b;border-radius:7px;padding:5px 9px;color:#fff1dc;background:#36211a;cursor:pointer;">Sign out</button>
+  </div>
+  <div id="app" style="display:none;"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     (function () {
+      var SUPABASE_URL = 'https://stboxupjxjfkyipgwity.supabase.co';
+      var SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_MNrTxzUf28GGy0VH_3tZTg_2xcRHOhl';
+      var STORAGE_KEY = 'ledger_tips_hub_state_v2';
+      var authBox = document.getElementById('habibi-auth');
+      var authForm = document.getElementById('habibi-auth-form');
+      var authMessage = document.getElementById('habibi-auth-message');
+      var loginButton = document.getElementById('habibi-login-button');
+      var sessionBar = document.getElementById('habibi-session-bar');
+      var appEl = document.getElementById('app');
+      var client = window.supabase && window.supabase.createClient
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+        : null;
+      window.habibiSupabase = client;
+      window.habibiSetSyncStatus = function (message, isError) {
+        var el = document.getElementById('habibi-sync-status');
+        if (el) { el.textContent = message; el.style.color = isError ? '#fca5a5' : '#86efac'; }
+      };
+      function message(text, error) {
+        authMessage.textContent = text;
+        authMessage.style.color = error ? '#fca5a5' : '#fbbf24';
+      }
+      function readLocalState() {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (_) { return null; }
+      }
+      function writeLocalState(data) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {}
+      }
+      async function loadSharedState() {
+        var result = await client.from('habibi_ledger_state').select('state').eq('id', 1).maybeSingle();
+        if (result.error) throw result.error;
+        if (result.data && result.data.state && typeof result.data.state === 'object') {
+          writeLocalState(result.data.state);
+        } else {
+          var local = readLocalState();
+          if (local && typeof local === 'object') {
+            var saveResult = await client.from('habibi_ledger_state').upsert({ id: 1, state: local });
+            if (saveResult.error) throw saveResult.error;
+          }
+        }
+      }
+      var saveTimer = null;
+      var saveChain = Promise.resolve();
+      window.habibiQueueSharedSave = function (payload) {
+        if (!client) return;
+        window.habibiSetSyncStatus('Saving…', false);
+        if (saveTimer) clearTimeout(saveTimer);
+        saveTimer = setTimeout(function () {
+          saveChain = saveChain.then(async function () {
+            var result = await client.from('habibi_ledger_state').upsert({ id: 1, state: payload });
+            if (result.error) throw result.error;
+            window.habibiSetSyncStatus('Saved to cloud', false);
+          }).catch(function (err) {
+            console.error('Supabase save failed:', err);
+            window.habibiSetSyncStatus('Save failed', true);
+          });
+        }, 700);
+      };
+      async function finishLogin(session) {
+        try {
+          message('Loading shared ledger…', false);
+          await loadSharedState();
+          authBox.style.display = 'none';
+          appEl.style.display = 'block';
+          sessionBar.style.display = 'flex';
+          document.getElementById('habibi-session-username').textContent = (session.user.user_metadata && session.user.user_metadata.username) || (session.user.email || 'Staff').split('@')[0];
+          window.habibiSetSyncStatus('Connected', false);
+          window.habibiSupabaseReadyResolve();
+        } catch (err) {
+          console.error(err);
+          message('Could not load the shared database: ' + (err.message || 'Please check the SQL setup and try again.'), true);
+          await client.auth.signOut();
+        }
+      }
+      window.habibiSupabaseReady = new Promise(function (resolve) { window.habibiSupabaseReadyResolve = resolve; });
+      if (!client) {
+        message('Could not load the Supabase connection library. Check your internet connection and reload.', true);
+      } else {
+        client.auth.getSession().then(function (r) {
+          if (r.error) { message(r.error.message, true); return; }
+          if (r.data.session) finishLogin(r.data.session);
+        });
+        authForm.addEventListener('submit', async function (event) {
+          event.preventDefault();
+          loginButton.disabled = true;
+          loginButton.textContent = 'Signing in…';
+          var username = document.getElementById('habibi-username').value.trim().toLowerCase();
+          var password = document.getElementById('habibi-password').value;
+          if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+            loginButton.disabled = false;
+            loginButton.textContent = 'Sign in';
+            message('Username must be 3–32 characters using letters, numbers, dots, underscores or hyphens.', true);
+            return;
+          }
+          // Supabase Auth requires an email or phone identifier. This private alias
+          // lets staff use usernames without owning or receiving email.
+          var authAlias = username + '@staff.habibi.invalid';
+          var result = await client.auth.signInWithPassword({ email: authAlias, password: password });
+          loginButton.disabled = false;
+          loginButton.textContent = 'Sign in';
+          if (result.error) { message(result.error.message, true); return; }
+          await finishLogin(result.data.session);
+        });
+        document.getElementById('habibi-signout').addEventListener('click', async function () {
+          await client.auth.signOut();
+          location.reload();
+        });
+      }
+    })();
+  </script>
+
+  <script>
+    window.habibiSupabaseReady.then(function () {
       var STORAGE_KEY = 'ledger_tips_hub_state_v2';
       var DEFAULT_EMPLOYEE_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTxfL8ZPZSiJd6EYptMRhcqQnOUrsmG5fc2iTWlSlObzsKn00FYumCTgPDmgpy6W6saqsL1kBZaiiCX/pub?gid=634699967&single=true&output=csv';
       var LIMIT_CHOICES = [10, 25, 50, 100];
@@ -1298,6 +1427,7 @@
             payload[key] = state[key];
           });
           storage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          if (window.habibiQueueSharedSave) window.habibiQueueSharedSave(payload);
         } catch (_) {}
       }
 
@@ -4477,7 +4607,7 @@ function formatShortDate(isoDateStr) {
       if (String(state.employeeFormUrl || '').trim()) {
         syncGoogleFormResponses(state.employeeFormRows.length > 0);
       }
-    })();
+    });
   </script>
 </body>
 </html>
