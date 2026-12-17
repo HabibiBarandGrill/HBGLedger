@@ -255,6 +255,30 @@
         font-weight: 700;
         text-transform: uppercase;
       }
+      #habibi-session-bar {
+        display: none !important;
+      }
+      .mobile-nav-session {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid rgba(240, 94, 27, 0.45);
+      }
+      .mobile-nav-session-info {
+        text-transform: uppercase;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 4px 12px 8px;
+        font-size: 12px;
+        color: #fff1dc;
+      }
+      .mobile-nav-menu button.mobile-signout {
+        border: 1px solid #f05e1b;
+        background: #36211A;
+        color: #fff1dc;
+        text-align: center;
+      }
       .mobile-nav-menu button.active {
         background: #f05e1b;
         color: #170D09;
@@ -329,8 +353,8 @@
       <div id="habibi-auth-message" role="status" style="font-size:13px;line-height:1.5;color:#fbbf24;margin-top:14px;">USE THE USERNAME AND PASSWORD PROVIDED BY YOUR MANAGER. NO EMAIL ADDRESS IS NEEDED.</div>
     </form>
   </div>
-  <div id="habibi-session-bar" style="display:none;position:fixed;z-index:50;top:8px;right:12px;align-items:center;gap:10px;padding:7px 10px;border:1px solid #f05e1b;border-radius:10px;background:#36211A;color:#fff1dc;font:12px Ubuntu,system-ui,sans-serif;">
-    <span id="habibi-session-username"></span><span id="habibi-sync-status" style="color:#86efac;">CONNECTED</span>
+  <div id="habibi-session-bar" style="display:none;position:fixed;z-index:50;top:19px;right:32px;align-items:center;gap:10px;padding:0;border:none;background:transparent;color:#fff1dc;font:12px Ubuntu,system-ui,sans-serif;text-transform:uppercase;">
+    <span id="habibi-session-username" style="display:none;"></span><span id="habibi-sync-status" style="display:none;color:#86efac;">CONNECTED</span>
     <button id="habibi-signout" type="button" style="border:1px solid #f05e1b;border-radius:7px;padding:5px 9px;color:#fff1dc;background:#36211a;cursor:pointer;">SIGN OUT</button>
   </div>
   <div id="app" style="display:none;"></div>
@@ -354,8 +378,15 @@
       window.habibiRole = 'unknown';
       window.habibiUsername = '';
       window.habibiSetSyncStatus = function (message, isError) {
+        window.habibiSyncText = message;
+        window.habibiSyncError = Boolean(isError);
+        var color = isError ? '#fca5a5' : '#86efac';
         var el = document.getElementById('habibi-sync-status');
-        if (el) { el.textContent = message; el.style.color = isError ? '#fca5a5' : '#86efac'; }
+        if (el) { el.textContent = message; el.style.color = color; }
+        document.querySelectorAll('.habibi-sync-mirror').forEach(function (m) {
+          m.textContent = message;
+          m.style.color = color;
+        });
       };
       function message(text, error) {
         authMessage.textContent = text;
@@ -459,6 +490,11 @@
           if (result.error) { message(result.error.message, true); return; }
           await finishLogin(result.data.session);
         });
+        document.addEventListener('click', function (e) {
+          if (e.target.closest && e.target.closest('#mobile-signout')) {
+            document.getElementById('habibi-signout').click();
+          }
+        });
         document.getElementById('habibi-signout').addEventListener('click', async function () {
           await client.auth.signOut();
           location.reload();
@@ -534,7 +570,6 @@
         'monthlyMonth',
         'monthlyAllMonths',
         'monthlyAllYears',
-        'empTop5Only',
         'empSummaryMode',
         'empSummaryYear',
         'empSummaryMonth',
@@ -1264,7 +1299,6 @@
           monthlyMonth: defaultMonth,
           monthlyAllMonths: false,
           monthlyAllYears: false,
-          empTop5Only: false,
           empSummaryMode: 'all',
           empSummaryYear: defaultYear,
           empSummaryMonth: defaultMonth,
@@ -1315,7 +1349,6 @@
             monthlyMonth: Number.isFinite(Number(parsed.monthlyMonth)) ? Number(parsed.monthlyMonth) : fallbackMo,
             monthlyAllMonths: typeof parsed.monthlyAllMonths === 'boolean' ? parsed.monthlyAllMonths : defaults.monthlyAllMonths,
             monthlyAllYears: typeof parsed.monthlyAllYears === 'boolean' ? parsed.monthlyAllYears : defaults.monthlyAllYears,
-            empTop5Only: parsed.empTop5Only === true,
             empSummaryMode: validModes.indexOf(parsed.empSummaryMode) !== -1 ? parsed.empSummaryMode : 'all',
             empSummaryYear: Number.isFinite(Number(parsed.empSummaryYear)) ? Number(parsed.empSummaryYear) : fallbackYr,
             empSummaryMonth: Number.isFinite(Number(parsed.empSummaryMonth)) ? Number(parsed.empSummaryMonth) : fallbackMo,
@@ -1783,12 +1816,6 @@
           .map(function (k) { return empSummaryMap[k]; })
           .sort(sortBySalesThenName);
 
-        if (state.empTop5Only) {
-          employeesSummaryList = employeesSummaryList
-            .filter(function (item) { return item.totalSaleCount > 0; })
-            .slice(0, 5);
-        }
-
         var nameMap = {};
         Object.keys(earnedByPerson).forEach(function (k) { nameMap[k] = true; });
         Object.keys(state.tipAdjustments).forEach(function (k) {
@@ -1904,10 +1931,6 @@
           { key: 'yearly', label: 'YEAR' },
         ];
 
-        if (prefix === 'emp') {
-          modes.push({ key: 'top5', label: 'TOP FIVE' });
-        }
-
         var yearOpts = years
           .map(function (yr) {
             return '<option value="' + yr + '"' + (yr === selectedYear ? ' selected' : '') + '>' + yr + '</option>';
@@ -1931,11 +1954,10 @@
           '<div class="flex flex-wrap items-center gap-2">' +
           renderSegmentedButtons(
             modes,
-            function (m) { return m.key === 'top5' ? Boolean(state.empTop5Only) : currentMode === m.key; },
+            function (m) { return currentMode === m.key; },
             function (m) {
-              var action = m.key === 'top5' ? 'emp-toggle-top5' : prefix + '-mode-' + m.key;
-              return 'data-action="' + escapeHtml(action) + '"' +
-                (m.key === 'top5' ? ' aria-pressed="' + Boolean(state.empTop5Only) + '"' : '');
+              var action = prefix + '-mode-' + m.key;
+              return 'data-action="' + escapeHtml(action) + '"';
             },
             '#36211A',
             function (m) {
@@ -3404,7 +3426,7 @@ function formatShortDate(isoDateStr) {
           : ledger
               .map(function (row) {
                 var owedCell =
-                  '<span class="font-normal text-[#ff2a2a] bright-red-num">' +
+                  '<span class="font-normal text-white">' +
                   escapeHtml(formatCurrency(row.owed)) +
                   '</span>';
 
@@ -3503,7 +3525,10 @@ function formatShortDate(isoDateStr) {
           '<span></span><span></span><span></span>' +
           '</button>' +
           (state.mobileNavOpen
-            ? '<div id="mobile-nav-menu" class="mobile-nav-menu">' + mobileNavHtml + '</div>'
+            ? '<div id="mobile-nav-menu" class="mobile-nav-menu">' + mobileNavHtml +
+              '<div class="mobile-nav-session">' +
+              '<button type="button" id="mobile-signout" class="mobile-signout">SIGN OUT</button>' +
+              '</div></div>'
             : '') +
           '</div>' +
           '<div class="header-actions"></div></div></header>' +
@@ -3519,7 +3544,7 @@ function formatShortDate(isoDateStr) {
           var readOnlyButtons = document.querySelectorAll('#app button');
           readOnlyButtons.forEach(function (button) {
             var action = button.getAttribute('data-action') || '';
-            if (action.indexOf('tab-') === 0 || action === 'toggle-mobile-menu') return;
+            if (action.indexOf('tab-') === 0 || action === 'toggle-mobile-menu' || button.id === 'mobile-signout') return;
             button.disabled = true;
             button.setAttribute('aria-disabled', 'true');
             button.style.opacity = '0.55';
@@ -4178,11 +4203,6 @@ function formatShortDate(isoDateStr) {
             state.monthlyAllMonths = false;
             state.monthlyMonth = monthVal;
           }
-          persistState();
-          render();
-        } else if (action === 'emp-toggle-top5') {
-          state.empTop5Only = !state.empTop5Only;
-          state.empSummaryPage = 1;
           persistState();
           render();
         } else if (action === 'emp-mode-monthly' || action === 'emp-mode-yearly' || action === 'emp-mode-all') {
