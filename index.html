@@ -447,7 +447,7 @@
           }
           window.habibiRole = appRole;
           window.habibiUsername = loginName;
-          message('Loading shared ledger…', false);
+          message('LOADING LEDGER...', false);
           await loadSharedState();
           authBox.style.display = 'none';
           appEl.style.display = 'block';
@@ -1807,14 +1807,15 @@
           }
         }
 
-        function sortBySalesThenName(a, b) {
-          if (b.totalSaleAmount !== a.totalSaleAmount) return b.totalSaleAmount - a.totalSaleAmount;
-          return a.name.localeCompare(b.name);
+        function sortByName(a, b) {
+          return String(a.name || '').localeCompare(String(b.name || ''), undefined, {
+            sensitivity: 'base',
+          });
         }
 
         var employeesSummaryList = Object.keys(empSummaryMap)
           .map(function (k) { return empSummaryMap[k]; })
-          .sort(sortBySalesThenName);
+          .sort(sortByName);
 
         var nameMap = {};
         Object.keys(earnedByPerson).forEach(function (k) { nameMap[k] = true; });
