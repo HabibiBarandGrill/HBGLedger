@@ -575,6 +575,7 @@
         'empSummaryMonth',
         'empSummaryLimit',
         'empSummaryPage',
+        'empTopSellers',
         'recordsFilterMode',
         'recordsFilterYear',
         'recordsFilterMonth',
@@ -1304,6 +1305,7 @@
           empSummaryMonth: defaultMonth,
           empSummaryLimit: 10,
           empSummaryPage: 1,
+          empTopSellers: false,
           recordsFilterMode: 'all',
           recordsFilterYear: defaultYear,
           recordsFilterMonth: defaultMonth,
@@ -1354,6 +1356,7 @@
             empSummaryMonth: Number.isFinite(Number(parsed.empSummaryMonth)) ? Number(parsed.empSummaryMonth) : fallbackMo,
             empSummaryLimit: sanitizeRecordLimit(parsed.empSummaryLimit),
             empSummaryPage: sanitizePageNumber(parsed.empSummaryPage, Number.MAX_SAFE_INTEGER),
+            empTopSellers: parsed.empTopSellers === true,
             recordsFilterMode: validModes.indexOf(parsed.recordsFilterMode) !== -1 ? parsed.recordsFilterMode : 'all',
             recordsFilterYear: Number.isFinite(Number(parsed.recordsFilterYear)) ? Number(parsed.recordsFilterYear) : fallbackYr,
             recordsFilterMonth: Number.isFinite(Number(parsed.recordsFilterMonth)) ? Number(parsed.recordsFilterMonth) : fallbackMo,
@@ -1925,7 +1928,7 @@
         );
       }
 
-      function renderModeSwitcher(prefix, currentMode, years, selectedYear, months, selectedMonth, yearSelectId, monthSelectId) {
+      function renderModeSwitcher(prefix, currentMode, years, selectedYear, months, selectedMonth, yearSelectId, monthSelectId, topSellersOpts) {
         var modes = [
           { key: 'all', label: 'ALL TIME' },
           { key: 'monthly', label: 'MONTH' },
@@ -1966,10 +1969,20 @@
               if (m.key === 'monthly' && monthSelectId && currentMode === 'monthly') {
                 return periodSelect(monthSelectId, monthOpts);
               }
+              var yearHtml = '';
               if (m.key === 'yearly' && yearSelectId && (currentMode === 'yearly' || currentMode === 'monthly')) {
-                return periodSelect(yearSelectId, yearOpts);
+                yearHtml = periodSelect(yearSelectId, yearOpts);
               }
-              return '';
+              if (m.key === 'yearly' && topSellersOpts) {
+                // Independent multi-select toggle: stays on no matter which period is chosen.
+                yearHtml +=
+                  '<button type="button" data-action="' + escapeHtml(topSellersOpts.action) + '"' +
+                  ' aria-pressed="' + (topSellersOpts.active ? 'true' : 'false') + '"' +
+                  ' class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase transition-all ' +
+                  (topSellersOpts.active ? 'bg-[#f05e1b] text-black shadow-sm' : 'text-slate-400') +
+                  '">TOP FIVE</button>';
+              }
+              return yearHtml;
             }
           ) +
           '</div>'
@@ -2111,7 +2124,16 @@
         };
       }
 
-      function buildEmployeeSummaryPageData(employeesList, searchRaw, limitRaw, pageRaw) {
+      function buildEmployeeSummaryPageData(employeesList, searchRaw, limitRaw, pageRaw, topSellersOnly) {
+        if (topSellersOnly) {
+          employeesList = employeesList
+            .filter(function (emp) { return emp.totalSaleCount > 0; })
+            .sort(function (a, b) {
+              if (b.totalSaleAmount !== a.totalSaleAmount) return b.totalSaleAmount - a.totalSaleAmount;
+              return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
+            })
+            .slice(0, 5);
+        }
         var searchTerm = String(searchRaw || '').trim().toLowerCase();
         var filteredEmployees = employeesList.filter(function (emp) {
           if (!searchTerm) return true;
@@ -2947,7 +2969,8 @@ function formatShortDate(isoDateStr) {
           data.employeesSummaryList,
           state.employeeSearch,
           currentEmpLimit,
-          state.empSummaryPage
+          state.empSummaryPage,
+          state.empTopSellers
         );
         state.empSummaryPage = empSummaryBuilt.page;
 
@@ -3013,7 +3036,8 @@ function formatShortDate(isoDateStr) {
             MONTH_NAMES,
             data.activeEmpSummaryMonth,
             'emp-summary-year-select',
-            'emp-summary-month-select'
+            'emp-summary-month-select',
+            { action: 'emp-toggle-top5', active: !!state.empTopSellers }
           ) +
           renderLimitSelect('employee-summary-limit-select', currentEmpLimit, 'Rows per page') +
           '</div>' +
@@ -3603,7 +3627,8 @@ function formatShortDate(isoDateStr) {
             computeData().employeesSummaryList,
             state.employeeSearch,
             state.empSummaryLimit,
-            state.empSummaryPage
+            state.empSummaryPage,
+            state.empTopSellers
           );
         }
 
@@ -3613,7 +3638,8 @@ function formatShortDate(isoDateStr) {
           data.employeesSummaryList,
           state.employeeSearch,
           state.empSummaryLimit,
-          state.empSummaryPage
+          state.empSummaryPage,
+          state.empTopSellers
         );
         state.empSummaryPage = empBuilt.page;
 
@@ -4208,6 +4234,11 @@ function formatShortDate(isoDateStr) {
           render();
         } else if (action === 'emp-mode-monthly' || action === 'emp-mode-yearly' || action === 'emp-mode-all') {
           state.empSummaryMode = action.replace('emp-mode-', '');
+          state.empSummaryPage = 1;
+          persistState();
+          render();
+        } else if (action === 'emp-toggle-top5') {
+          state.empTopSellers = !state.empTopSellers;
           state.empSummaryPage = 1;
           persistState();
           render();
