@@ -472,7 +472,7 @@
         authForm.addEventListener('submit', async function (event) {
           event.preventDefault();
           loginButton.disabled = true;
-          loginButton.textContent = 'Signing in…';
+          loginButton.textContent = 'SIGNING IN…';
           var username = document.getElementById('habibi-username').value.trim().toLowerCase();
           var password = document.getElementById('habibi-password').value;
           if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
