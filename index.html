@@ -344,7 +344,7 @@
   <div id="habibi-auth" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#171717;color:#fff;font-family:Ubuntu,system-ui,sans-serif;">
     <form id="habibi-auth-form" style="width:100%;max-width:420px;background:#24150f;border:2px solid #f05e1b;border-radius:16px;padding:28px;box-shadow:inset 0 1px 0 rgba(255, 255, 255, 0.08),0 20px 60px -12px rgba(240, 94, 27, 0.16),0 8px 24px -6px rgba(240, 94, 27, 0.22);">
       <div style="font-size:22px;font-weight:700;color:#fff1dc;margin-bottom:6px;">HABIBI BAR &amp; GRILL</div>
-      <div style="color:#f05e1b;letter-spacing:.2em;font-size:12px;font-weight:700;margin-bottom:24px;">STAFF LEDGER LOGIN</div>
+      <div style="color:#f05e1b;letter-spacing:.2em;font-size:12px;font-weight:700;margin-bottom:24px;">LEDGER LOGIN</div>
       <label for="habibi-username" style="display:block;font-size:13px;margin:12px 0 6px;">USERNAME</label>
       <input id="habibi-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required pattern="[A-Za-z0-9._-]{3,32}" title="Use 3–32 letters, numbers, dots, underscores or hyphens." style="box-sizing:border-box;width:100%;padding:12px;border-radius:8px;background:#36211a;color:white;border:1px solid #f05e1b;outline:none;" />
       <label for="habibi-password" style="display:block;font-size:13px;margin:14px 0 6px;">PASSWORD</label>
@@ -559,8 +559,7 @@
 
       var NAV_TABS = [
         { key: 'dashboard', action: 'tab-dashboard', label: 'DASHBOARD' },
-        { key: 'records', action: 'tab-records', label: 'BANK RECORDS' },
-        { key: 'tips', action: 'tab-tips', label: 'TIPS' },
+        { key: 'tips', action: 'tab-tips', label: 'EMPLOYEE DATA' },
         { key: 'roster', action: 'tab-roster', label: 'ROSTER' },
         { key: 'employees', action: 'tab-employees', label: 'EMPLOYEE INFO' },
       ];
@@ -1405,6 +1404,7 @@
         manualTxAmount: '',
         manualTxDescription: '',
         manualTxFeedback: null,
+        showAddTxModal: false,
         editingId: null,
         editAmountValue: '',
         pendingDeleteId: null,
@@ -1453,6 +1453,7 @@
         state.removeRosterSelectedId = '';
         state.pendingDeleteId = null;
         state.confirmClearRecords = false;
+        state.showAddTxModal = false;
       }
 
       function setRosterFeedbackWithTimeout(type, message, autoHideMs) {
@@ -1845,8 +1846,7 @@
             return row.owed > 0;
           })
           .sort(function (a, b) {
-            if (b.owed !== a.owed) return b.owed - a.owed;
-            return a.person.localeCompare(b.person);
+            return a.person.localeCompare(b.person, undefined, { sensitivity: 'base' });
           });
 
         var totalOwedTips = tipsLedger.reduce(function (sum, item) {
@@ -2927,6 +2927,59 @@ function formatShortDate(isoDateStr) {
         return [monthLabel, yearLabel].filter(Boolean).join(' ') || 'Total';
       }
 
+      function renderEmployeeStatsSection(data) {
+        var currentEmpLimit = sanitizeRecordLimit(state.empSummaryLimit);
+        var empSummaryBuilt = buildEmployeeSummaryPageData(
+          data.employeesSummaryList,
+          state.employeeSearch,
+          currentEmpLimit,
+          state.empSummaryPage,
+          state.empTopSellers
+        );
+        state.empSummaryPage = empSummaryBuilt.page;
+
+        var empSummaryHeaderHtml =
+          '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
+          '<th class="py-3 px-4 font-semibold">Name</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Sale Amount</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Tips</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Sale Count</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Deliveries</th>' +
+          '</tr>';
+
+        return (
+          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
+          '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
+          '<div><h2 class="text-base font-semibold uppercase">EMPLOYEE STATISTICS</h2></div>' +
+          '<div class="flex flex-wrap items-center gap-3">' +
+          '<input id="employee-search-input" type="search" value="' +
+          escapeHtml(state.employeeSearch) +
+          '" placeholder="Search" style="background-color: #36211A;" class="w-48 sm:w-56 rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
+          renderModeSwitcher(
+            'emp',
+            state.empSummaryMode,
+            data.availableYears,
+            data.activeEmpSummaryYear,
+            MONTH_NAMES,
+            data.activeEmpSummaryMonth,
+            'emp-summary-year-select',
+            'emp-summary-month-select',
+            { action: 'emp-toggle-top5', active: !!state.empTopSellers }
+          ) +
+          renderLimitSelect('employee-summary-limit-select', currentEmpLimit, 'Rows per page') +
+          '</div>' +
+          '</div>' +
+          '<div class="table-outer overflow-hidden" style="background-color: #36211A; border-color: #f05e1b;">' +
+          '<div class="table-scroll"><table class="dashboard-stats-table w-full text-left border-collapse" style="background-color: #36211A;"><thead>' +
+          empSummaryHeaderHtml +
+          '</thead><tbody id="employee-summary-tbody" class="divide-y divide-slate-800/70 text-sm" style="background-color: #36211A;">' +
+          empSummaryBuilt.html +
+          '</tbody></table></div>' +
+          renderEmployeeSummaryPaginationHtml(empSummaryBuilt) +
+          '</div></section>'
+        );
+      }
+
       function renderDashboardView(data) {
         var pm = data.periodMetrics;
         var monthlyCashFlowColorClass =
@@ -2961,27 +3014,8 @@ function formatShortDate(isoDateStr) {
           renderMetricCard(periodPrefix + ' Withdraw', formatCurrency(pm.monthlyWithdraw), 'bright-red-num') +
           renderMetricCard(periodPrefix + ' Tips', formatCurrency(pm.monthlyTips), 'text-purple-400') +
           renderMetricCard(periodPrefix + ' DoCL Fees', formatCurrency(pm.monthlyDoclFees), 'bright-red-num') +
-          renderMetricCard(periodPrefix + ' Cash Flow', formatCurrency(Math.abs(pm.monthlyCashFlow)), monthlyCashFlowColorClass) +
+          renderMetricCard(periodPrefix === 'Total' ? 'Current Balance' : periodPrefix + ' Cash Flow', formatCurrency(Math.abs(pm.monthlyCashFlow)), monthlyCashFlowColorClass) +
           '</section>';
-
-        var currentEmpLimit = sanitizeRecordLimit(state.empSummaryLimit);
-        var empSummaryBuilt = buildEmployeeSummaryPageData(
-          data.employeesSummaryList,
-          state.employeeSearch,
-          currentEmpLimit,
-          state.empSummaryPage,
-          state.empTopSellers
-        );
-        state.empSummaryPage = empSummaryBuilt.page;
-
-        var empSummaryHeaderHtml =
-          '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
-          '<th class="py-3 px-4 font-semibold">Name</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Sale Amount</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Tips</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Sale Count</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Deliveries</th>' +
-          '</tr>';
 
         return (
           '<div class="space-y-8">' +
@@ -3021,35 +3055,7 @@ function formatShortDate(isoDateStr) {
           '</div>' +
           monthlyCardsHtml +
           '</section>' +
-          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
-          '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
-          '<div><h2 class="text-base font-semibold uppercase">EMPLOYEE STATISTICS</h2></div>' +
-          '<div class="flex flex-wrap items-center gap-3">' +
-          '<input id="employee-search-input" type="search" value="' +
-          escapeHtml(state.employeeSearch) +
-          '" placeholder="Search" style="background-color: #36211A;" class="w-48 sm:w-56 rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
-          renderModeSwitcher(
-            'emp',
-            state.empSummaryMode,
-            data.availableYears,
-            data.activeEmpSummaryYear,
-            MONTH_NAMES,
-            data.activeEmpSummaryMonth,
-            'emp-summary-year-select',
-            'emp-summary-month-select',
-            { action: 'emp-toggle-top5', active: !!state.empTopSellers }
-          ) +
-          renderLimitSelect('employee-summary-limit-select', currentEmpLimit, 'Rows per page') +
-          '</div>' +
-          '</div>' +
-          '<div class="table-outer overflow-hidden" style="background-color: #36211A; border-color: #f05e1b;">' +
-          '<div class="table-scroll"><table class="dashboard-stats-table w-full text-left border-collapse" style="background-color: #36211A;"><thead>' +
-          empSummaryHeaderHtml +
-          '</thead><tbody id="employee-summary-tbody" class="divide-y divide-slate-800/70 text-sm" style="background-color: #36211A;">' +
-          empSummaryBuilt.html +
-          '</tbody></table></div>' +
-          renderEmployeeSummaryPaginationHtml(empSummaryBuilt) +
-          '</div></section>' +
+          renderRecordsSections(data) +
           '</div>'
         );
       }
@@ -3117,12 +3123,6 @@ function formatShortDate(isoDateStr) {
           '</div>' +
           statusHtml +
           '</div>' +
-          '<div class="border-t border-[#6b3b27] pt-3 space-y-2">' +
-          '<p class="text-xs text-slate-300">If Google blocks automatic loading in this browser, download the published CSV and load it here. The employee dropdown will use these rows.</p>' +
-          '<div class="flex flex-wrap items-center gap-3">' +
-          '<input id="employee-form-file-input" type="file" accept=".csv,text/csv" class="block max-w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#f05e1b] file:px-3 file:py-2 file:font-semibold file:text-black" />' +
-          '</div>' +
-          '</div>' +
           '</form>' +
           '</section>' +
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
@@ -3178,9 +3178,51 @@ function formatShortDate(isoDateStr) {
           !state.showEditRosterPositionPicker &&
           !state.showRemoveRosterPicker &&
           !state.pendingDeleteId &&
-          !state.confirmClearRecords
+          !state.confirmClearRecords &&
+          !state.showAddTxModal
         ) {
           return '';
+        }
+
+        if (state.showAddTxModal) {
+          var modalTxType = normalizeTxType(state.manualTxType);
+          var modalTxError = '';
+          if (state.manualTxFeedback && state.manualTxFeedback.type === 'error') {
+            modalTxError =
+              '<div class="px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-[#ff2a2a]/15 bright-red-num">' +
+              escapeHtml(state.manualTxFeedback.message) +
+              '</div>';
+          }
+          return renderModalShell(
+            'add-transaction-modal',
+            'add-transaction-title',
+            'ADD TRANSACTION',
+            '<div class="space-y-3">' +
+              '<div class="space-y-1.5">' +
+              '<label for="manual-tx-type-select" class="block text-xs font-medium uppercase text-slate-400">TYPE</label>' +
+              '<select id="manual-tx-type-select" style="background-color: #36211A;" class="app-select w-full rounded-xl border border-[#f05e1b] bg-slate-950 px-3.5 py-2 text-sm font-medium">' +
+              '<option value="DEPOSIT"' + (modalTxType === 'Deposit' ? ' selected' : '') + '>DEPOSIT</option>' +
+              '<option value="WITHDRAW"' + (modalTxType === 'Withdraw' ? ' selected' : '') + '>WITHDRAW</option>' +
+              '</select>' +
+              '</div>' +
+              '<div class="flex items-start gap-3">' +
+              '<div class="space-y-1.5 w-2/5 min-w-0">' +
+              '<label for="manual-tx-amount-input" class="block text-xs font-medium uppercase text-slate-400">AMOUNT</label>' +
+              '<input id="manual-tx-amount-input" type="number" step="0.01" min="0.01" value="' +
+              escapeHtml(state.manualTxAmount) +
+              '" placeholder="Amount" style="background-color: #36211A;" class="w-full rounded-xl border border-[#f05e1b] bg-slate-950 px-3.5 py-2 text-sm" />' +
+              '</div>' +
+              '<div class="space-y-1.5 flex-1 min-w-0">' +
+              '<label for="manual-tx-desc-input" class="block text-xs font-medium uppercase text-slate-400">DESCRIPTION</label>' +
+              '<input id="manual-tx-desc-input" type="text" value="' +
+              escapeHtml(state.manualTxDescription) +
+              '" placeholder="Description" style="background-color: #36211A;" class="w-full rounded-xl border border-[#f05e1b] bg-slate-950 px-3.5 py-2 text-sm" />' +
+              '</div>' +
+              '</div>' +
+              modalTxError +
+              '</div>',
+            '<button type="button" data-action="add-manual-tx" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] text-white border border-[#f05e1b] shadow-sm">ADD</button>'
+          );
         }
 
         if (state.showEditRosterPositionPicker) {
@@ -3314,7 +3356,7 @@ function formatShortDate(isoDateStr) {
         );
       }
 
-      function renderRecordsView(data) {
+      function renderRecordsSections(data) {
         var allRows = data.recordsWithBalance;
         var clearRecordsLocked = allRows.length === 0;
         var currentLimit = sanitizeRecordLimit(state.recordsLimit);
@@ -3352,7 +3394,7 @@ function formatShortDate(isoDateStr) {
         }
 
         var manualFeedbackHtml = '';
-        if (state.manualTxFeedback) {
+        if (state.manualTxFeedback && !state.showAddTxModal) {
           var isManualErr = state.manualTxFeedback.type === 'error';
           manualFeedbackHtml =
             '<span class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-medium ' +
@@ -3367,7 +3409,6 @@ function formatShortDate(isoDateStr) {
         var activeManualType = normalizeTxType(state.manualTxType);
 
         return (
-          '<div class="space-y-8">' +
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div class="mb-3"><h2 class="text-base font-semibold uppercase">IMPORT CSV</h2></div>' +
           '<form id="csv-import-form" class="space-y-3">' +
@@ -3377,20 +3418,7 @@ function formatShortDate(isoDateStr) {
           '<div class="flex flex-wrap items-center justify-between gap-3">' +
           '<div class="flex flex-wrap items-center gap-2">' +
           '<button type="submit" class="px-4 py-2 rounded-xl bg-[#36211A] text-white border border-[#f05e1b] text-sm font-medium uppercase shadow-sm">IMPORT CSV</button>' +
-          '<label for="manual-tx-type-select" class="sr-only">Transaction Type</label>' +
-          '<select id="manual-tx-type-select" style="background-color: #36211A;" class="app-select rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-2 text-xs sm:text-sm font-medium">' +
-          '<option value="DEPOSIT"' + (activeManualType === 'Deposit' ? ' selected' : '') + '>DEPOSIT</option>' +
-          '<option value="WITHDRAW"' + (activeManualType === 'Withdraw' ? ' selected' : '') + '>WITHDRAW</option>' +
-          '</select>' +
-          '<label for="manual-tx-amount-input" class="sr-only">Amount</label>' +
-          '<input id="manual-tx-amount-input" type="number" step="0.01" min="0.01" value="' +
-          escapeHtml(state.manualTxAmount) +
-          '" placeholder="Amount" style="background-color: #36211A;" class="w-28 sm:w-32 rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-2 text-xs sm:text-sm" />' +
-          '<label for="manual-tx-desc-input" class="sr-only">Description</label>' +
-          '<input id="manual-tx-desc-input" type="text" value="' +
-          escapeHtml(state.manualTxDescription) +
-          '" placeholder="Description" style="background-color: #36211A;" class="w-48 sm:w-64 rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-2 text-xs sm:text-sm" />' +
-          '<button type="button" data-action="add-manual-tx" class="px-4 py-2 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-sm font-medium uppercase shadow-sm">ADD</button>' +
+          '<button type="button" data-action="open-add-tx" class="px-4 py-2 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-sm font-medium uppercase shadow-sm">ADD TRANSACTION</button>' +
           '</div>' +
           '<div class="flex flex-wrap items-center gap-2">' +
           manualFeedbackHtml +
@@ -3436,8 +3464,7 @@ function formatShortDate(isoDateStr) {
           built.html +
           '</tbody></table></div>' +
           renderBankRecordsPaginationHtml(built) +
-          '</div></section>' +
-          '</div>'
+          '</div></section>'
         );
       }
 
@@ -3468,6 +3495,7 @@ function formatShortDate(isoDateStr) {
               .join('');
 
         return (
+          '<div class="space-y-8">' +
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
           '<div><h2 class="text-lg font-semibold uppercase">TIPS</h2></div>' +
@@ -3485,7 +3513,9 @@ function formatShortDate(isoDateStr) {
           '<th class="py-3 px-5 font-semibold text-center">Action</th>' +
           '</tr></thead><tbody id="tips-ledger-tbody" class="divide-y divide-slate-800/70 text-sm">' +
           tipsRowsHtml +
-          '</tbody></table></div></div></section>'
+          '</tbody></table></div></div></section>' +
+          renderEmployeeStatsSection(data) +
+          '</div>'
         );
       }
 
@@ -3493,11 +3523,10 @@ function formatShortDate(isoDateStr) {
         applyThemeClass();
         var data = computeData();
 
+        if (state.activeTab === 'records') state.activeTab = 'dashboard';
         var bodyContent = '';
         if (state.activeTab === 'dashboard') {
           bodyContent = renderDashboardView(data);
-        } else if (state.activeTab === 'records') {
-          bodyContent = renderRecordsView(data);
         } else if (state.activeTab === 'roster') {
           bodyContent = renderRosterView();
         } else if (state.activeTab === 'employees') {
@@ -3869,7 +3898,7 @@ function formatShortDate(isoDateStr) {
         } else {
           state.employeeInfoStatus = {
             type: 'success',
-            message: 'SYNCED ' + parsed.rows.length + ' RESPONSE' + (parsed.rows.length === 1 ? '' : 'S') + ' · NAME COLUMN: ' + parsed.headers[nameColumnIndex],
+            message: 'SYNCED ' + parsed.rows.length + ' RESPONSE' + (parsed.rows.length === 1 ? '' : 'S'),
           };
         }
         persistState();
@@ -4146,6 +4175,7 @@ function formatShortDate(isoDateStr) {
         state.recordsPage = 1;
         state.manualTxAmount = '';
         state.manualTxDescription = '';
+        state.showAddTxModal = false;
         state.manualTxFeedback = {
           type: 'success',
           message: 'Added ' + newRecord.type + ' (' + newId + ').',
@@ -4158,7 +4188,12 @@ function formatShortDate(isoDateStr) {
         var yearVal = parseInt(rawYear, 10);
         var monthVal = parseInt(rawMonth, 10);
 
-        if (action === 'add-manual-tx') {
+        if (action === 'open-add-tx') {
+          resetModalState();
+          state.manualTxFeedback = null;
+          state.showAddTxModal = true;
+          render();
+        } else if (action === 'add-manual-tx') {
           addManualTransaction();
         } else if (action === 'toggle-mobile-menu') {
           state.mobileNavOpen = !state.mobileNavOpen;
@@ -4474,27 +4509,6 @@ function formatShortDate(isoDateStr) {
             syncGoogleFormResponses(false);
           });
         }
-        var employeeCsvFileInput = document.getElementById('employee-form-file-input');
-        if (employeeCsvFileInput) {
-          employeeCsvFileInput.addEventListener('change', function (e) {
-            var file = e.target.files && e.target.files[0];
-            if (!file) return;
-            if (!/\.csv$/i.test(file.name) && file.type !== 'text/csv') {
-              state.employeeInfoStatus = { type: 'error', message: 'Please choose a CSV file downloaded from Google Sheets.' };
-              render();
-              return;
-            }
-            var reader = new FileReader();
-            reader.onload = function () {
-              applyEmployeeFormCsv(String(reader.result || ''), false);
-            };
-            reader.onerror = function () {
-              state.employeeInfoStatus = { type: 'error', message: 'The selected CSV file could not be read.' };
-              render();
-            };
-            reader.readAsText(file);
-          });
-        }
         bindInput('employee-info-search-input', function (e) {
           state.employeeInfoSearch = e.target.value;
           state.employeeInfoPage = 1;
@@ -4533,6 +4547,10 @@ function formatShortDate(isoDateStr) {
         });
         bindPaginationInput('bank-records-page-input', currentRecordsPage, 'recordsPage', syncBankRecordsView);
 
+        if (state.showAddTxModal) {
+          var addTxAmountEl = document.getElementById('manual-tx-amount-input');
+          if (addTxAmountEl) addTxAmountEl.focus();
+        }
         bindSelectChange('manual-tx-type-select', function (e) {
           state.manualTxType = normalizeTxType(e.target.value);
         });
