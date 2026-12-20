@@ -474,7 +474,7 @@
         authForm.addEventListener('submit', async function (event) {
           event.preventDefault();
           loginButton.disabled = true;
-          loginButton.textContent = 'SIGNING IN...';
+          loginButton.textContent = 'SIGNING IN…';
           var username = document.getElementById('habibi-username').value.trim().toLowerCase();
           var password = document.getElementById('habibi-password').value;
           if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
@@ -576,7 +576,9 @@
         'empSummaryMonth',
         'empSummaryLimit',
         'empSummaryPage',
-        'empTopSellers',
+        'top5Mode',
+        'top5Year',
+        'top5Month',
         'recordsFilterMode',
         'recordsFilterYear',
         'recordsFilterMonth',
@@ -1306,7 +1308,9 @@
           empSummaryMonth: defaultMonth,
           empSummaryLimit: 10,
           empSummaryPage: 1,
-          empTopSellers: false,
+          top5Mode: 'all',
+          top5Year: defaultYear,
+          top5Month: defaultMonth,
           recordsFilterMode: 'all',
           recordsFilterYear: defaultYear,
           recordsFilterMonth: defaultMonth,
@@ -1357,7 +1361,9 @@
             empSummaryMonth: Number.isFinite(Number(parsed.empSummaryMonth)) ? Number(parsed.empSummaryMonth) : fallbackMo,
             empSummaryLimit: sanitizeRecordLimit(parsed.empSummaryLimit),
             empSummaryPage: sanitizePageNumber(parsed.empSummaryPage, Number.MAX_SAFE_INTEGER),
-            empTopSellers: parsed.empTopSellers === true,
+            top5Mode: validModes.indexOf(parsed.top5Mode) !== -1 ? parsed.top5Mode : 'all',
+            top5Year: Number.isFinite(Number(parsed.top5Year)) ? Number(parsed.top5Year) : fallbackYr,
+            top5Month: Number.isFinite(Number(parsed.top5Month)) ? Number(parsed.top5Month) : fallbackMo,
             recordsFilterMode: validModes.indexOf(parsed.recordsFilterMode) !== -1 ? parsed.recordsFilterMode : 'all',
             recordsFilterYear: Number.isFinite(Number(parsed.recordsFilterYear)) ? Number(parsed.recordsFilterYear) : fallbackYr,
             recordsFilterMonth: Number.isFinite(Number(parsed.recordsFilterMonth)) ? Number(parsed.recordsFilterMonth) : fallbackMo,
@@ -1410,6 +1416,7 @@
         manualTxAmount: '',
         manualTxDescription: '',
         manualTxFeedback: null,
+        manualTxInvalid: { amount: false, desc: false },
         showAddTxModal: false,
         editingId: null,
         editAmountValue: '',
@@ -1460,6 +1467,11 @@
         state.pendingDeleteId = null;
         state.confirmClearRecords = false;
         state.showAddTxModal = false;
+        if (state.manualTxFeedback && state.manualTxFeedback.type === 'error') state.manualTxFeedback = null;
+        state.manualTxInvalid = { amount: false, desc: false };
+        state.manualTxAmount = '';
+        state.manualTxDescription = '';
+        state.manualTxType = 'Deposit';
       }
 
       function setRosterFeedbackWithTimeout(type, message, autoHideMs) {
@@ -1759,6 +1771,8 @@
         var activeMonthlyMonth = state.monthlyMonth >= 1 && state.monthlyMonth <= 12 ? state.monthlyMonth : 12;
         var activeEmpSummaryYear = availableYears.indexOf(state.empSummaryYear) !== -1 ? state.empSummaryYear : fallbackYear;
         var activeEmpSummaryMonth = state.empSummaryMonth >= 1 && state.empSummaryMonth <= 12 ? state.empSummaryMonth : 12;
+        var activeTop5Year = availableYears.indexOf(state.top5Year) !== -1 ? state.top5Year : fallbackYear;
+        var activeTop5Month = state.top5Month >= 1 && state.top5Month <= 12 ? state.top5Month : 12;
         var activeRecordsFilterYear = availableYears.indexOf(state.recordsFilterYear) !== -1 ? state.recordsFilterYear : fallbackYear;
         var activeRecordsFilterMonth = state.recordsFilterMonth >= 1 && state.recordsFilterMonth <= 12 ? state.recordsFilterMonth : 12;
 
@@ -1782,6 +1796,7 @@
         }
 
         var empSummaryMap = {};
+        var top5Map = {};
         var periodFilteredRecords = [];
         var earnedByPerson = {};
         var displayNameByKey = {};
@@ -1815,6 +1830,9 @@
           if (matchesPeriod(state.empSummaryMode, activeEmpSummaryYear, activeEmpSummaryMonth, r)) {
             accumulateEmployeeRecordStats(empSummaryMap, r);
           }
+          if (matchesPeriod(state.top5Mode, activeTop5Year, activeTop5Month, r)) {
+            accumulateEmployeeRecordStats(top5Map, r);
+          }
 
           var matchesType =
             state.recordsTypeFilter === 'all' || r.type === state.recordsTypeFilter;
@@ -1847,6 +1865,15 @@
         var employeesSummaryList = Object.keys(empSummaryMap)
           .map(function (k) { return empSummaryMap[k]; })
           .sort(sortByName);
+
+        var topFiveList = Object.keys(top5Map)
+          .map(function (k) { return top5Map[k]; })
+          .filter(function (emp) { return emp.totalSaleCount > 0; })
+          .sort(function (a, b) {
+            if (b.totalSaleAmount !== a.totalSaleAmount) return b.totalSaleAmount - a.totalSaleAmount;
+            return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
+          })
+          .slice(0, 5);
 
         var nameMap = {};
         Object.keys(earnedByPerson).forEach(function (k) { nameMap[k] = true; });
@@ -1888,6 +1915,9 @@
           activeMonthlyMonth: activeMonthlyMonth,
           activeEmpSummaryYear: activeEmpSummaryYear,
           activeEmpSummaryMonth: activeEmpSummaryMonth,
+          activeTop5Year: activeTop5Year,
+          activeTop5Month: activeTop5Month,
+          topFiveList: topFiveList,
           activeRecordsFilterYear: activeRecordsFilterYear,
           activeRecordsFilterMonth: activeRecordsFilterMonth,
           employeesSummaryList: employeesSummaryList,
@@ -1962,7 +1992,7 @@
         );
       }
 
-      function renderModeSwitcher(prefix, currentMode, years, selectedYear, months, selectedMonth, yearSelectId, monthSelectId, topSellersOpts) {
+      function renderModeSwitcher(prefix, currentMode, years, selectedYear, months, selectedMonth, yearSelectId, monthSelectId) {
         var modes = [
           { key: 'all', label: 'ALL TIME' },
           { key: 'monthly', label: 'MONTH' },
@@ -2006,15 +2036,6 @@
               var yearHtml = '';
               if (m.key === 'yearly' && yearSelectId && (currentMode === 'yearly' || currentMode === 'monthly')) {
                 yearHtml = periodSelect(yearSelectId, yearOpts);
-              }
-              if (m.key === 'yearly' && topSellersOpts) {
-                // Independent multi-select toggle: stays on no matter which period is chosen.
-                yearHtml +=
-                  '<button type="button" data-action="' + escapeHtml(topSellersOpts.action) + '"' +
-                  ' aria-pressed="' + (topSellersOpts.active ? 'true' : 'false') + '"' +
-                  ' class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase transition-all ' +
-                  (topSellersOpts.active ? 'bg-[#f05e1b] text-black shadow-sm' : 'text-slate-400') +
-                  '">TOP FIVE</button>';
               }
               return yearHtml;
             }
@@ -2165,16 +2186,7 @@
         };
       }
 
-      function buildEmployeeSummaryPageData(employeesList, searchRaw, limitRaw, pageRaw, topSellersOnly) {
-        if (topSellersOnly) {
-          employeesList = employeesList
-            .filter(function (emp) { return emp.totalSaleCount > 0; })
-            .sort(function (a, b) {
-              if (b.totalSaleAmount !== a.totalSaleAmount) return b.totalSaleAmount - a.totalSaleAmount;
-              return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
-            })
-            .slice(0, 5);
-        }
+      function buildEmployeeSummaryPageData(employeesList, searchRaw, limitRaw, pageRaw) {
         var searchTerm = String(searchRaw || '').trim().toLowerCase();
         var filteredEmployees = employeesList.filter(function (emp) {
           if (!searchTerm) return true;
@@ -2798,7 +2810,7 @@ function formatShortDate(isoDateStr) {
             (searchTerm
               ? 'No Google Form responses match "' + escapeHtml(searchRaw) + '".'
               : state.employeeInfoSyncing
-                ? 'LOADING EMPLOYEE INFO FROM GOOGLE SHEETS...'
+                ? 'Loading employee info from Google Sheets...'
                 : '') +
             '</td></tr>';
         } else {
@@ -2901,11 +2913,7 @@ function formatShortDate(isoDateStr) {
                   '</div>'
                 : '<span class="font-normal ' + amountColorClass + '">' + escapeHtml(formatCurrency(rec.amount)) + '</span>';
 
-              var tagsHtml = rec.meta.deliveryBy
-                ? '<div class="mt-1 flex flex-wrap gap-1.5"><span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400">Delivery by: ' +
-                  escapeHtml(rec.meta.deliveryBy) +
-                  '</span></div>'
-                : '';
+              var tagsHtml = '';
 
               return (
                 '<tr class="hover:bg-slate-800/40 transition-colors">' +
@@ -2926,8 +2934,6 @@ function formatShortDate(isoDateStr) {
                 '<td class="py-3 px-4 text-right whitespace-nowrap"><div class="inline-flex items-center gap-2">' +
                 '<button type="button" data-action="start-edit" data-id="' + escapeHtml(rec.id) +
                 '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase border border-[#f05e1b]">EDIT</button>' +
-                '<button type="button" data-action="request-delete-row" data-id="' + escapeHtml(rec.id) +
-                '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase bright-red-num border border-[#ff2a2a]/35 hover:bg-[#ff2a2a]/10">DELETE</button>' +
                 '</div></td>' +
                 '</tr>'
               );
@@ -2974,8 +2980,7 @@ function formatShortDate(isoDateStr) {
           data.employeesSummaryList,
           state.employeeSearch,
           currentEmpLimit,
-          state.empSummaryPage,
-          state.empTopSellers
+          state.empSummaryPage
         );
         state.empSummaryPage = empSummaryBuilt.page;
 
@@ -3004,8 +3009,7 @@ function formatShortDate(isoDateStr) {
             MONTH_NAMES,
             data.activeEmpSummaryMonth,
             'emp-summary-year-select',
-            'emp-summary-month-select',
-            { action: 'emp-toggle-top5', active: !!state.empTopSellers }
+            'emp-summary-month-select'
           ) +
           renderLimitSelect('employee-summary-limit-select', currentEmpLimit, 'Rows per page') +
           '</div>' +
@@ -3018,6 +3022,52 @@ function formatShortDate(isoDateStr) {
           '</tbody></table></div>' +
           renderEmployeeSummaryPaginationHtml(empSummaryBuilt) +
           '</div></section>'
+        );
+      }
+
+      function renderTopFiveSection(data) {
+        var rows = data.topFiveList;
+        var rowsHtml = rows.length === 0
+          ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">No sales for this period.</td></tr>'
+          : rows.map(function (emp) {
+              return (
+                '<tr class="hover:bg-slate-800/40 transition-colors">' +
+                '<td class="py-3 px-4 font-semibold">' + escapeHtml(emp.name) + '</td>' +
+                '<td class="py-3 px-4 text-center font-normal">' + escapeHtml(formatCurrency(emp.totalSaleAmount)) + '</td>' +
+                '<td class="py-3 px-4 text-center font-normal">' + escapeHtml(formatCurrency(emp.totalTips)) + '</td>' +
+                '<td class="py-3 px-4 text-center font-normal">' + emp.totalSaleCount + '</td>' +
+                '<td class="py-3 px-4 text-center font-normal">' + emp.deliveriesMade + '</td>' +
+                '</tr>'
+              );
+            }).join('');
+
+        return (
+          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
+          '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
+          '<div><h2 class="text-base font-semibold uppercase">TOP FIVE</h2></div>' +
+          '<div class="flex flex-wrap items-center gap-3">' +
+          renderModeSwitcher(
+            'top5',
+            state.top5Mode,
+            data.availableYears,
+            data.activeTop5Year,
+            MONTH_NAMES,
+            data.activeTop5Month,
+            'top5-year-select',
+            'top5-month-select'
+          ) +
+          '</div></div>' +
+          '<div class="table-outer overflow-hidden" style="background-color: #36211A; border-color: #f05e1b;">' +
+          '<div class="table-scroll"><table class="dashboard-stats-table w-full text-left border-collapse" style="background-color: #36211A;"><thead>' +
+          '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
+          '<th class="py-3 px-4 font-semibold">Name</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Sale Amount</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Tips</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Sale Count</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">Total Deliveries</th>' +
+          '</tr></thead><tbody id="top-five-tbody" class="divide-y divide-slate-800/70 text-sm" style="background-color: #36211A;">' +
+          rowsHtml +
+          '</tbody></table></div></div></section>'
         );
       }
 
@@ -3083,7 +3133,7 @@ function formatShortDate(isoDateStr) {
           renderMetricCard('Total Withdraw', formatCurrency(tot.withdraw), 'bright-red-num') +
           renderMetricCard('Total Tips', formatCurrency(tot.tips), 'text-purple-400') +
           renderMetricCard('Total DoCL Fees', formatCurrency(tot.docl), 'bright-red-num') +
-          renderMetricCard('Current Cash Flow', formatCurrency(Math.abs(totalCashFlow)), totalCashFlowColorClass) +
+          renderMetricCard('Current Balance', formatCurrency(Math.abs(totalCashFlow)), totalCashFlowColorClass) +
           '</section>';
 
         var ovPage = buildOverviewPageData(data);
@@ -3337,6 +3387,7 @@ function formatShortDate(isoDateStr) {
 
         if (state.showAddTxModal) {
           var modalTxType = normalizeTxType(state.manualTxType);
+          var inv = state.manualTxInvalid || {};
           var modalTxError = '';
           if (state.manualTxFeedback && state.manualTxFeedback.type === 'error') {
             modalTxError =
@@ -3349,26 +3400,28 @@ function formatShortDate(isoDateStr) {
             'add-transaction-title',
             'ADD TRANSACTION',
             '<div class="space-y-3">' +
-              '<div class="space-y-1.5">' +
-              '<label for="manual-tx-type-select" class="block text-xs font-medium uppercase text-slate-400">TYPE</label>' +
-              '<select id="manual-tx-type-select" style="background-color: #36211A;" class="app-select w-full rounded-xl border border-[#f05e1b] bg-slate-950 px-3.5 py-2 text-sm font-medium">' +
-              '<option value="DEPOSIT"' + (modalTxType === 'Deposit' ? ' selected' : '') + '>DEPOSIT</option>' +
-              '<option value="WITHDRAW"' + (modalTxType === 'Withdraw' ? ' selected' : '') + '>WITHDRAW</option>' +
-              '</select>' +
-              '</div>' +
-              '<div class="flex items-start gap-3">' +
-              '<div class="space-y-1.5 w-2/5 min-w-0">' +
-              '<label for="manual-tx-amount-input" class="block text-xs font-medium uppercase text-slate-400">AMOUNT</label>' +
-              '<input id="manual-tx-amount-input" type="number" step="0.01" min="0.01" value="' +
-              escapeHtml(state.manualTxAmount) +
-              '" placeholder="Amount" style="background-color: #36211A;" class="w-full rounded-xl border border-[#f05e1b] bg-slate-950 px-3.5 py-2 text-sm" />' +
+              '<div class="flex items-end gap-3">' +
+              '<div class="space-y-1.5 shrink-0">' +
+              '<div class="block text-xs font-medium uppercase text-slate-400">TYPE</div>' +
+              renderSegmentedButtons(
+                [{ key: 'Deposit', label: 'DEPOSIT' }, { key: 'Withdraw', label: 'WITHDRAW' }],
+                function (t) { return modalTxType === t.key; },
+                function (t) { return 'data-action="manual-tx-type-' + t.key + '"'; },
+                '#36211A'
+              ) +
               '</div>' +
               '<div class="space-y-1.5 flex-1 min-w-0">' +
-              '<label for="manual-tx-desc-input" class="block text-xs font-medium uppercase text-slate-400">DESCRIPTION</label>' +
+              '<label for="manual-tx-amount-input" class="block text-xs font-medium uppercase text-slate-400">AMOUNT <span class="bright-red-num">*</span></label>' +
+              '<input id="manual-tx-amount-input" type="number" step="0.01" min="0.01" value="' +
+              escapeHtml(state.manualTxAmount) +
+              '" placeholder="Amount" style="background-color: #36211A;' + (inv.amount ? ' border-color: #ff2a2a;' : '') + '" class="app-select w-full rounded-xl border border-[#f05e1b] bg-slate-950 px-3.5 py-2 text-sm" />' +
+              '</div>' +
+              '</div>' +
+              '<div class="space-y-1.5">' +
+              '<label for="manual-tx-desc-input" class="block text-xs font-medium uppercase text-slate-400">DESCRIPTION <span class="bright-red-num">*</span></label>' +
               '<input id="manual-tx-desc-input" type="text" value="' +
               escapeHtml(state.manualTxDescription) +
-              '" placeholder="Description" style="background-color: #36211A;" class="w-full rounded-xl border border-[#f05e1b] bg-slate-950 px-3.5 py-2 text-sm" />' +
-              '</div>' +
+              '" placeholder="Description" style="background-color: #36211A;' + (inv.desc ? ' border-color: #ff2a2a;' : '') + '" class="app-select w-full rounded-xl border border-[#f05e1b] bg-slate-950 px-3.5 py-2 text-sm" />' +
               '</div>' +
               modalTxError +
               '</div>',
@@ -3545,7 +3598,7 @@ function formatShortDate(isoDateStr) {
         }
 
         var manualFeedbackHtml = '';
-        if (state.manualTxFeedback && !state.showAddTxModal) {
+        if (state.manualTxFeedback && state.manualTxFeedback.type !== 'error' && !state.showAddTxModal) {
           var isManualErr = state.manualTxFeedback.type === 'error';
           manualFeedbackHtml =
             '<span class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-medium ' +
@@ -3665,6 +3718,7 @@ function formatShortDate(isoDateStr) {
           '</tr></thead><tbody id="tips-ledger-tbody" class="divide-y divide-slate-800/70 text-sm">' +
           tipsRowsHtml +
           '</tbody></table></div></div></section>' +
+          renderTopFiveSection(data) +
           renderEmployeeStatsSection(data) +
           '</div>'
         );
@@ -3807,8 +3861,7 @@ function formatShortDate(isoDateStr) {
             computeData().employeesSummaryList,
             state.employeeSearch,
             state.empSummaryLimit,
-            state.empSummaryPage,
-            state.empTopSellers
+            state.empSummaryPage
           );
         }
 
@@ -3818,8 +3871,7 @@ function formatShortDate(isoDateStr) {
           data.employeesSummaryList,
           state.employeeSearch,
           state.empSummaryLimit,
-          state.empSummaryPage,
-          state.empTopSellers
+          state.empSummaryPage
         );
         state.empSummaryPage = empBuilt.page;
 
@@ -4274,11 +4326,10 @@ function formatShortDate(isoDateStr) {
       }
 
       function addManualTransaction() {
-        var typeSelectEl = document.getElementById('manual-tx-type-select');
         var amountInputEl = document.getElementById('manual-tx-amount-input');
         var descInputEl = document.getElementById('manual-tx-desc-input');
 
-        var rawType = typeSelectEl ? typeSelectEl.value : state.manualTxType;
+        var rawType = state.manualTxType;
         var rawAmount = amountInputEl ? amountInputEl.value : state.manualTxAmount;
         var rawDesc = descInputEl ? descInputEl.value : state.manualTxDescription;
 
@@ -4289,23 +4340,20 @@ function formatShortDate(isoDateStr) {
         var parsedAmount = parseNum(state.manualTxAmount);
         var trimmedDesc = state.manualTxDescription.trim();
 
-        if (parsedAmount === null || parsedAmount <= 0) {
+        var amountMissing = parsedAmount === null || parsedAmount <= 0;
+        var descMissing = !trimmedDesc;
+        if (amountMissing || descMissing) {
+          state.manualTxInvalid = { amount: amountMissing, desc: descMissing };
           state.manualTxFeedback = {
             type: 'error',
-            message: 'Enter a valid amount.',
+            message: amountMissing && descMissing
+              ? 'Amount and description are required.'
+              : amountMissing ? 'Enter a valid amount.' : 'Enter a description.',
           };
           render();
           return;
         }
-
-        if (!trimmedDesc) {
-          state.manualTxFeedback = {
-            type: 'error',
-            message: 'Enter a description.',
-          };
-          render();
-          return;
-        }
+        state.manualTxInvalid = { amount: false, desc: false };
 
         var existingIds = {};
         state.records.forEach(function (r) {
@@ -4342,7 +4390,11 @@ function formatShortDate(isoDateStr) {
         if (action === 'open-add-tx') {
           resetModalState();
           state.manualTxFeedback = null;
+          state.manualTxInvalid = { amount: false, desc: false };
           state.showAddTxModal = true;
+          render();
+        } else if (action === 'manual-tx-type-Deposit' || action === 'manual-tx-type-Withdraw') {
+          state.manualTxType = action.replace('manual-tx-type-', '');
           render();
         } else if (action === 'add-manual-tx') {
           addManualTransaction();
@@ -4423,9 +4475,8 @@ function formatShortDate(isoDateStr) {
           state.empSummaryPage = 1;
           persistState();
           render();
-        } else if (action === 'emp-toggle-top5') {
-          state.empTopSellers = !state.empTopSellers;
-          state.empSummaryPage = 1;
+        } else if (action === 'top5-mode-monthly' || action === 'top5-mode-yearly' || action === 'top5-mode-all') {
+          state.top5Mode = action.replace('top5-mode-', '');
           persistState();
           render();
         } else if (action === 'emp-prev-page') {
@@ -4571,6 +4622,16 @@ function formatShortDate(isoDateStr) {
       }
 
       function bindViewEvents() {
+        bindSelectChange('top5-year-select', function (e) {
+          state.top5Year = parseInt(e.target.value, 10) || new Date().getFullYear();
+          persistState();
+          render();
+        });
+        bindSelectChange('top5-month-select', function (e) {
+          state.top5Month = parseInt(e.target.value, 10) || 1;
+          persistState();
+          render();
+        });
         bindSelectChange('emp-summary-year-select', function (e) {
           state.empSummaryYear = parseInt(e.target.value, 10) || new Date().getFullYear();
           state.empSummaryPage = 1;
@@ -4724,17 +4785,19 @@ function formatShortDate(isoDateStr) {
         bindPaginationInput('bank-records-page-input', currentRecordsPage, 'recordsPage', syncBankRecordsView);
 
         if (state.showAddTxModal) {
-          var addTxAmountEl = document.getElementById('manual-tx-amount-input');
-          if (addTxAmountEl) addTxAmountEl.focus();
+          var addTxInv = state.manualTxInvalid || {};
+          var addTxFocusEl = document.getElementById(addTxInv.desc && !addTxInv.amount ? 'manual-tx-desc-input' : 'manual-tx-amount-input');
+          if (addTxFocusEl) addTxFocusEl.focus();
         }
-        bindSelectChange('manual-tx-type-select', function (e) {
-          state.manualTxType = normalizeTxType(e.target.value);
-        });
         bindInput('manual-tx-amount-input', function (e) {
           state.manualTxAmount = e.target.value;
+          if (state.manualTxInvalid) state.manualTxInvalid.amount = false;
+          e.target.style.borderColor = '';
         });
         bindInput('manual-tx-desc-input', function (e) {
           state.manualTxDescription = e.target.value;
+          if (state.manualTxInvalid) state.manualTxInvalid.desc = false;
+          e.target.style.borderColor = '';
         });
         ['manual-tx-amount-input', 'manual-tx-desc-input'].forEach(function (inputId) {
           var el = document.getElementById(inputId);
