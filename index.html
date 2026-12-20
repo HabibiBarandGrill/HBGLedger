@@ -100,6 +100,8 @@
         justify-self: end;
       }
     }
+    .square-switcher .period-switcher,
+    .square-switcher .period-switcher button { border-radius: 0 !important; }
     .grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
     .card {
       border-radius: 16px;
@@ -1386,6 +1388,10 @@
       var loaded = loadPersistedState();
 
       var state = Object.assign({}, loaded, {
+        overviewMode: 'monthly',
+        overviewLimit: 5,
+        overviewPage: 1,
+        overviewSearch: '',
         activeTab: 'dashboard',
         mobileNavOpen: false,
         employeeSearch: '',
@@ -1761,6 +1767,20 @@
         var monthlyTips = 0;
         var monthlyDoclFees = 0;
 
+        var totalsAgg = { deposit: 0, withdraw: 0, tips: 0, docl: 0 };
+        var monthBuckets = {};
+        var yearBuckets = {};
+        function addToBucket(map, key, meta, rec, isDep) {
+          if (!map[key]) {
+            map[key] = { year: rec.year, month: rec.month, deposit: 0, withdraw: 0, tips: 0, docl: 0 };
+          }
+          var b = map[key];
+          if (isDep) b.deposit += rec.amount;
+          else b.withdraw += rec.amount;
+          b.tips += meta.tipAmount;
+          if (meta.hasDoCL) b.docl += rec.amount;
+        }
+
         var empSummaryMap = {};
         var periodFilteredRecords = [];
         var earnedByPerson = {};
@@ -1775,6 +1795,13 @@
         for (var i = 0; i < recordsWithBalance.length; i++) {
           var r = recordsWithBalance[i];
           var dep = r.type === 'Deposit';
+
+          addToBucket(monthBuckets, r.year + '-' + r.month, r.meta, r, dep);
+          addToBucket(yearBuckets, String(r.year), r.meta, r, dep);
+          if (dep) totalsAgg.deposit += r.amount;
+          else totalsAgg.withdraw += r.amount;
+          totalsAgg.tips += r.meta.tipAmount;
+          if (r.meta.hasDoCL) totalsAgg.docl += r.amount;
 
           var yearMatches = state.monthlyAllYears || r.year === activeMonthlyYear;
           var monthMatches = state.monthlyAllMonths || r.month === activeMonthlyMonth;
@@ -1871,6 +1898,13 @@
             monthlyDoclFees: monthlyDoclFees,
             monthlyCashFlow: monthlyDeposit - monthlyWithdraw,
           },
+          overviewTotals: totalsAgg,
+          overviewMonthlyRows: Object.keys(monthBuckets)
+            .map(function (k) { return monthBuckets[k]; })
+            .sort(function (a, b) { return b.year - a.year || b.month - a.month; }),
+          overviewYearlyRows: Object.keys(yearBuckets)
+            .map(function (k) { return yearBuckets[k]; })
+            .sort(function (a, b) { return b.year - a.year; }),
           tipsLedger: tipsLedger,
           totalOwedTips: totalOwedTips,
         };
@@ -2003,8 +2037,15 @@
         );
       }
 
-      function renderLimitSelect(id, currentLimit, ariaLabel) {
-        var optionsHtml = LIMIT_CHOICES.map(function (num) {
+      var OVERVIEW_LIMIT_CHOICES = [5, 10, 25, 50, 100];
+
+      function sanitizeOverviewLimit(rawVal) {
+        var n = parseInt(rawVal, 10);
+        return OVERVIEW_LIMIT_CHOICES.indexOf(n) !== -1 ? n : 5;
+      }
+
+      function renderLimitSelect(id, currentLimit, ariaLabel, choices) {
+        var optionsHtml = (choices || LIMIT_CHOICES).map(function (num) {
           return (
             '<option value="' +
             num +
@@ -2980,6 +3021,42 @@ function formatShortDate(isoDateStr) {
         );
       }
 
+      function overviewRowLabel(row, isYearly) {
+        return isYearly ? String(row.year) : (MONTH_NAMES[row.month - 1] || '') + ' ' + row.year;
+      }
+
+      function buildOverviewPageData(data) {
+        var mode = state.overviewMode === 'yearly' ? 'yearly' : 'monthly';
+        var isYearly = mode === 'yearly';
+        var limit = sanitizeOverviewLimit(state.overviewLimit);
+        var query = String(state.overviewSearch || '').trim().toLowerCase();
+        var source = isYearly ? data.overviewYearlyRows : data.overviewMonthlyRows;
+        var filtered = query
+          ? source.filter(function (row) {
+              var label = overviewRowLabel(row, isYearly).toLowerCase();
+              var numeric = isYearly ? '' : ' ' + row.month + '/' + row.year;
+              return (label + numeric).indexOf(query) !== -1;
+            })
+          : source;
+        if (isYearly) {
+          return { mode: mode, limit: limit, page: 1, totalPages: 1, rows: filtered, searching: !!query };
+        }
+        var totalPages = Math.max(1, Math.ceil(filtered.length / limit));
+        var page = sanitizePageNumber(state.overviewPage, totalPages);
+        return {
+          mode: mode,
+          limit: limit,
+          page: page,
+          totalPages: totalPages,
+          rows: filtered.slice((page - 1) * limit, page * limit),
+          searching: !!query,
+        };
+      }
+
+      function currentOverviewPage() {
+        return buildOverviewPageData(computeData());
+      }
+
       function renderDashboardView(data) {
         var pm = data.periodMetrics;
         var monthlyCashFlowColorClass =
@@ -2996,64 +3073,138 @@ function formatShortDate(isoDateStr) {
           data.activeMonthlyYear
         );
 
-        var monthItems = [{ value: 'all', label: 'ALL TIME' }].concat(
-          MONTH_NAMES.map(function (monthName, idx) {
-            return { value: String(idx + 1), label: String(monthName).toUpperCase() };
-          })
-        );
+        var tot = data.overviewTotals;
+        var totalCashFlow = tot.deposit - tot.withdraw;
+        var totalCashFlowColorClass = totalCashFlow >= 0 ? 'text-emerald-400' : 'bright-red-num';
 
-        var yearItems = [{ value: 'all', label: 'ALL TIME' }].concat(
-          data.availableYears.map(function (yr) {
-            return { value: String(yr), label: String(yr) };
-          })
-        );
-
-        var monthlyCardsHtml =
+        var totalsCardsHtml =
           '<section class="grid-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">' +
-          renderMetricCard(periodPrefix + ' Deposit', formatCurrency(pm.monthlyDeposit), 'text-emerald-400') +
-          renderMetricCard(periodPrefix + ' Withdraw', formatCurrency(pm.monthlyWithdraw), 'bright-red-num') +
-          renderMetricCard(periodPrefix + ' Tips', formatCurrency(pm.monthlyTips), 'text-purple-400') +
-          renderMetricCard(periodPrefix + ' DoCL Fees', formatCurrency(pm.monthlyDoclFees), 'bright-red-num') +
-          renderMetricCard(periodPrefix === 'Total' ? 'Current Balance' : periodPrefix + ' Cash Flow', formatCurrency(Math.abs(pm.monthlyCashFlow)), monthlyCashFlowColorClass) +
+          renderMetricCard('Total Deposits', formatCurrency(tot.deposit), 'text-emerald-400') +
+          renderMetricCard('Total Withdraw', formatCurrency(tot.withdraw), 'bright-red-num') +
+          renderMetricCard('Total Tips', formatCurrency(tot.tips), 'text-purple-400') +
+          renderMetricCard('Total DoCL Fees', formatCurrency(tot.docl), 'bright-red-num') +
+          renderMetricCard('Current Cash Flow', formatCurrency(Math.abs(totalCashFlow)), totalCashFlowColorClass) +
           '</section>';
+
+        var ovPage = buildOverviewPageData(data);
+        var isYearlyView = ovPage.mode === 'yearly';
+        var periodHeader = isYearlyView ? 'Year' : 'Month';
+        var colPrefix = isYearlyView ? 'Yearly' : 'Monthly';
+        var thClass = 'py-3 px-4 font-semibold';
+        var tdClass = 'py-3 px-4 text-right whitespace-nowrap';
+
+        var ovHeaderHtml =
+          '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
+          '<th class="' + thClass + '">' + periodHeader + '</th>' +
+          '<th class="' + thClass + ' text-right">' + colPrefix + ' Deposits</th>' +
+          '<th class="' + thClass + ' text-right">' + colPrefix + ' Withdraws</th>' +
+          '<th class="' + thClass + ' text-right">' + colPrefix + ' Tips</th>' +
+          '<th class="' + thClass + ' text-right">' + colPrefix + ' DoCL Fees</th>' +
+          '<th class="' + thClass + ' text-right">' + colPrefix + ' Cash Flow</th>' +
+          '</tr>';
+
+        var totalCf = tot.deposit - tot.withdraw;
+        var totalsHeaderHtml =
+          '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
+          '<th class="' + thClass + ' text-center">Total Deposits</th>' +
+          '<th class="' + thClass + ' text-center">Total Withdraws</th>' +
+          '<th class="' + thClass + ' text-center">Total Tips</th>' +
+          '<th class="' + thClass + ' text-center">Total DoCL Fees</th>' +
+          '<th class="' + thClass + ' text-center">Current Cash Flow</th>' +
+          '</tr>';
+        var totalCell = 'py-3 px-4 text-center whitespace-nowrap font-normal';
+        var totalsRowHtml =
+          '<tr class="hover:bg-slate-800/40 transition-colors">' +
+          '<td data-label="Total Deposits" class="' + totalCell + ' text-emerald-400">' + escapeHtml(formatCurrency(tot.deposit)) + '</td>' +
+          '<td data-label="Total Withdraws" class="' + totalCell + ' bright-red-num">' + escapeHtml(formatCurrency(tot.withdraw)) + '</td>' +
+          '<td data-label="Total Tips" class="' + totalCell + ' text-purple-400">' + escapeHtml(formatCurrency(tot.tips)) + '</td>' +
+          '<td data-label="Total DoCL Fees" class="' + totalCell + ' bright-red-num">' + escapeHtml(formatCurrency(tot.docl)) + '</td>' +
+          '<td data-label="Current Cash Flow" class="' + totalCell + ' ' + (totalCf >= 0 ? 'text-emerald-400' : 'bright-red-num') + '">' + escapeHtml(formatCurrency(Math.abs(totalCf))) + '</td>' +
+          '</tr>';
+        var totalsTableHtml =
+          '<div class="table-outer overflow-hidden" style="background-color: #36211A; border-color: #f05e1b;">' +
+          '<div class="table-scroll"><table class="dashboard-stats-table w-full text-left border-collapse" style="background-color: #36211A;"><thead>' +
+          totalsHeaderHtml +
+          '</thead><tbody class="text-sm" style="background-color: #36211A;">' +
+          totalsRowHtml +
+          '</tbody></table></div></div>';
+
+        var ovBodyHtml = ovPage.rows.length
+          ? ovPage.rows
+              .map(function (row) {
+                var cf = row.deposit - row.withdraw;
+                var cfClass = cf >= 0 ? 'text-emerald-400' : 'bright-red-num';
+                var label = overviewRowLabel(row, isYearlyView);
+                return (
+                  '<tr class="hover:bg-slate-800/40 transition-colors">' +
+                  '<td data-label="' + periodHeader + '" class="py-3 px-4 font-medium whitespace-nowrap">' + escapeHtml(label) + '</td>' +
+                  '<td data-label="' + colPrefix + ' Deposits" class="' + tdClass + ' text-emerald-400">' + escapeHtml(formatCurrency(row.deposit)) + '</td>' +
+                  '<td data-label="' + colPrefix + ' Withdraws" class="' + tdClass + ' bright-red-num">' + escapeHtml(formatCurrency(row.withdraw)) + '</td>' +
+                  '<td data-label="' + colPrefix + ' Tips" class="' + tdClass + ' text-purple-400">' + escapeHtml(formatCurrency(row.tips)) + '</td>' +
+                  '<td data-label="' + colPrefix + ' DoCL Fees" class="' + tdClass + ' bright-red-num">' + escapeHtml(formatCurrency(row.docl)) + '</td>' +
+                  '<td data-label="' + colPrefix + ' Cash Flow" class="' + tdClass + ' ' + cfClass + '">' + escapeHtml(formatCurrency(Math.abs(cf))) + '</td>' +
+                  '</tr>'
+                );
+              })
+              .join('')
+          : (ovPage.searching
+              ? ''
+              : '<tr><td colspan="6" class="py-6 px-4 text-center text-slate-400">No records yet</td></tr>');
+
+        var ovModeItems = [
+          { value: 'monthly', label: 'MONTHLY' },
+          { value: 'yearly', label: 'YEARLY' },
+        ];
+        var ovControlsHtml =
+          '<div class="flex flex-wrap items-center gap-3">' +
+          renderSegmentedButtons(
+            ovModeItems,
+            function (item) { return item.value === ovPage.mode; },
+            function (item) { return 'data-action="ov-mode-' + item.value + '"'; },
+            '#36211A'
+          ) +
+          '<input id="overview-search-input" type="search" value="' + escapeHtml(state.overviewSearch || '') +
+          '" placeholder="Search" style="background-color: #36211A;" class="w-48 sm:w-56 rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
+          (isYearlyView
+            ? ''
+            : renderLimitSelect('overview-limit-select', ovPage.limit, 'Rows per page', OVERVIEW_LIMIT_CHOICES)) +
+          '</div>';
+
+        var ovPaginationHtml = isYearlyView
+          ? ''
+          : renderPaginationControls({
+              containerId: 'overview-pagination',
+              statusId: 'overview-page-status',
+              inputId: 'overview-page-input',
+              prevAction: 'ov-prev-page',
+              nextAction: 'ov-next-page',
+              page: ovPage.page,
+              totalPages: ovPage.totalPages,
+              countLabel: '',
+              bgColor: '#170D09',
+              controlStyle: { bgColor: '#36211A', borderColor: '#f05e1b' },
+            });
+
+        var overviewTableHtml =
+          '<div class="space-y-4">' +
+          totalsTableHtml +
+          '<div class="table-outer overflow-hidden" style="background-color: #36211A; border-color: #f05e1b;">' +
+          '<div class="table-scroll"><table class="dashboard-stats-table w-full text-left border-collapse" style="background-color: #36211A;"><thead>' +
+          ovHeaderHtml +
+          '</thead><tbody class="divide-y divide-slate-800/70 text-sm" style="background-color: #36211A;">' +
+          ovBodyHtml +
+          '</tbody></table></div>' +
+          ovPaginationHtml +
+          '</div></div>';
 
         return (
           '<div class="space-y-8">' +
-          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-5" style="background-color: #261813; border-color: #f05e1b;">' +
-          '<div><h2 class="text-lg font-semibold uppercase">OVERVIEW</h2></div>' +
-          '<div class="space-y-2.5">' +
-          '<div class="flex flex-wrap items-center gap-2 text-xs">' +
-          '<span class="font-medium uppercase text-slate-400">MONTHS:</span>' +
-          renderSegmentedButtons(
-            monthItems,
-            function (item) {
-              return item.value === 'all'
-                ? allMonthsSelected
-                : !allMonthsSelected && parseInt(item.value, 10) === data.activeMonthlyMonth;
-            },
-            function (item) {
-              return 'data-action="set-monthly-month" data-month="' + escapeHtml(item.value) + '"';
-            },
-            '#36211A'
-          ) +
+          '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
+          '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
+          '<div><h2 class="text-base font-semibold uppercase">OVERVIEW</h2></div>' +
+          ovControlsHtml +
           '</div>' +
-          '<div class="flex flex-wrap items-center gap-2 text-xs">' +
-          '<span class="font-medium uppercase text-slate-400">YEARS:</span>' +
-          renderSegmentedButtons(
-            yearItems,
-            function (item) {
-              return item.value === 'all'
-                ? allYearsSelected
-                : !allYearsSelected && parseInt(item.value, 10) === data.activeMonthlyYear;
-            },
-            function (item) {
-              return 'data-action="set-monthly-year" data-year="' + escapeHtml(item.value) + '"';
-            },
-            '#36211A'
-          ) +
-          '</div>' +
-          '</div>' +
-          monthlyCardsHtml +
+          overviewTableHtml +
           '</section>' +
           renderRecordsSections(data) +
           '</div>'
@@ -4291,6 +4442,14 @@ function formatShortDate(isoDateStr) {
           state.recordsPage = 1;
           persistState();
           render();
+        } else if (action === 'ov-mode-monthly' || action === 'ov-mode-yearly') {
+          state.overviewMode = action === 'ov-mode-yearly' ? 'yearly' : 'monthly';
+          state.overviewPage = 1;
+          render();
+        } else if (action === 'ov-prev-page') {
+          stepPage('overviewPage', -1, function () { return currentOverviewPage().totalPages; }, render);
+        } else if (action === 'ov-next-page') {
+          stepPage('overviewPage', 1, function () { return currentOverviewPage().totalPages; }, render);
         } else if (action === 'rec-prev-page') {
           stepPage('recordsPage', -1, getBankRecordsTotalPages, syncBankRecordsView);
         } else if (action === 'rec-next-page') {
@@ -4539,6 +4698,23 @@ function formatShortDate(isoDateStr) {
           state.recordsPage = 1;
           syncBankRecordsView();
         });
+        bindInput('overview-search-input', function (e) {
+          var caret = e.target.selectionStart;
+          state.overviewSearch = e.target.value;
+          state.overviewPage = 1;
+          render();
+          var again = document.getElementById('overview-search-input');
+          if (again) {
+            again.focus();
+            try { again.setSelectionRange(caret, caret); } catch (_) {}
+          }
+        });
+        bindSelectChange('overview-limit-select', function (e) {
+          state.overviewLimit = sanitizeOverviewLimit(e.target.value);
+          state.overviewPage = 1;
+          render();
+        });
+        bindPaginationInput('overview-page-input', currentOverviewPage, 'overviewPage', render);
         bindSelectChange('bank-records-limit-select', function (e) {
           state.recordsLimit = sanitizeRecordLimit(e.target.value);
           state.recordsPage = 1;
