@@ -1373,8 +1373,6 @@
         manualTxFeedback: null,
         manualTxInvalid: { amount: false, desc: false },
         showAddTxModal: false,
-        editingId: null,
-        editAmountValue: '',
         confirmClearRecords: false,
         employeeInfoSearch: '',
         employeeInfoStatus: null,
@@ -2798,13 +2796,12 @@ function formatShortDate(isoDateStr) {
         var rowsHtml = '';
         if (paged.slice.length === 0) {
           rowsHtml = searchTerm
-            ? '<tr><td colspan="7" class="py-10 text-center text-slate-400">No transactions match "' + escapeHtml(searchRaw) + '".</td></tr>'
+            ? '<tr><td colspan="6" class="py-10 text-center text-slate-400">No transactions match "' + escapeHtml(searchRaw) + '".</td></tr>'
             : '';
         } else {
           rowsHtml = paged.slice
             .map(function (rec) {
               var displayType = normalizeTxType(rec.type).toUpperCase();
-              var isEditing = state.editingId === rec.id;
               var isDeposit = displayType === 'DEPOSIT';
               var badgeClass = isDeposit
                 ? 'bg-emerald-500/15 text-emerald-400'
@@ -2813,17 +2810,7 @@ function formatShortDate(isoDateStr) {
                 ? 'text-emerald-400'
                 : 'bright-red-num';
 
-              var amountCell = isEditing
-                ? '<div class="inline-flex items-center justify-end gap-1.5">' +
-                  '<input id="edit-amount-input" type="number" step="0.01" min="0" value="' +
-                  escapeHtml(state.editAmountValue) +
-                  '" class="w-24 rounded-lg border border-indigo-500 bg-slate-950 px-2 py-1 text-right text-xs" />' +
-                  '<button type="button" data-action="save-edit" data-id="' +
-                  escapeHtml(rec.id) +
-                  '" class="px-2 py-1 rounded-lg bg-[#36211A] border border-[#f05e1b] text-white text-xs font-medium">SAVE</button>' +
-                  '<button type="button" data-action="cancel-edit" class="px-2 py-1 rounded-lg bg-[#36211A] border border-[#f05e1b] text-xs font-medium">CANCEL</button>' +
-                  '</div>'
-                : '<span class="font-normal ' + amountColorClass + '">' + escapeHtml(formatCurrency(rec.amount)) + '</span>';
+              var amountCell = '<span class="font-normal ' + amountColorClass + '">' + escapeHtml(formatCurrency(rec.amount)) + '</span>';
 
               var tagsHtml = '';
 
@@ -2843,10 +2830,6 @@ function formatShortDate(isoDateStr) {
                 tagsHtml +
                 '</td>' +
                 '<td class="py-3 px-4 text-right font-normal whitespace-nowrap">' + escapeHtml(formatCurrency(rec.newBalance)) + '</td>' +
-                '<td class="py-3 px-4 text-right whitespace-nowrap"><div class="inline-flex items-center gap-2">' +
-                '<button type="button" data-action="start-edit" data-id="' + escapeHtml(rec.id) +
-                '" class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase border border-[#f05e1b]">EDIT</button>' +
-                '</div></td>' +
                 '</tr>'
               );
             })
@@ -3529,7 +3512,6 @@ function formatShortDate(isoDateStr) {
           '<th class="py-3 px-4 font-semibold text-right">Amount</th>' +
           '<th class="py-3 px-4 font-semibold">Description</th>' +
           '<th class="py-3 px-4 font-semibold text-right">New Balance</th>' +
-          '<th class="py-3 px-4 font-semibold text-right">Actions</th>' +
           '</tr></thead><tbody id="bank-records-tbody" class="divide-y divide-slate-800/70 text-sm">' +
           built.html +
           '</tbody></table></div>' +
@@ -4361,8 +4343,6 @@ function formatShortDate(isoDateStr) {
           state.tipAdjustments = {};
           state.recordsPage = 1;
           state.empSummaryPage = 1;
-          state.editingId = null;
-          state.editAmountValue = '';
           state.importReport = null;
           state.manualTxFeedback = null;
           resetModalState();
@@ -4370,18 +4350,6 @@ function formatShortDate(isoDateStr) {
           render();
         } else if (action === 'cancel-confirm-modal') {
           resetModalState();
-          render();
-        } else if (action === 'start-edit') {
-          var found = state.records.find(function (r) { return r.id === id; });
-          if (found) {
-            state.editingId = id;
-            state.editAmountValue = String(found.amount);
-            render();
-          }
-        } else if (action === 'save-edit') {
-          saveEdit(id);
-        } else if (action === 'cancel-edit') {
-          state.editingId = null;
           render();
         } else if (action === 'process-person') {
           var pLedger = computeData().tipsLedger;
@@ -4646,46 +4614,6 @@ function formatShortDate(isoDateStr) {
             importCsv();
           });
         }
-
-        var editInput = document.getElementById('edit-amount-input');
-        if (editInput) {
-          editInput.focus();
-          editInput.addEventListener('input', function (e) { state.editAmountValue = e.target.value; });
-          editInput.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' && state.editingId) saveEdit(state.editingId);
-            if (e.key === 'Escape') {
-              state.editingId = null;
-              render();
-            }
-          });
-        }
-
-      }
-
-      function saveEdit(id) {
-        var parsed = parseNum(state.editAmountValue);
-        if (parsed === null || parsed <= 0) return;
-        state.records = state.records.map(function (r) {
-          if (r.id !== id) return r;
-          var updatedAmt = Number(parsed.toFixed(2));
-          var oldAmt = Number(r.amount) || 0;
-          var normalizedType = normalizeTxType(r.type);
-          var isDeposit = normalizedType === 'Deposit';
-          var delta = (isDeposit ? updatedAmt : -updatedAmt) - (isDeposit ? oldAmt : -oldAmt);
-          var nextCsvBal =
-            typeof r.csvNewBalance === 'number' && Number.isFinite(r.csvNewBalance)
-              ? Number((r.csvNewBalance + delta).toFixed(3))
-              : r.csvNewBalance;
-          return Object.assign({}, r, {
-            type: normalizedType,
-            amount: updatedAmt,
-            csvNewBalance: nextCsvBal,
-          });
-        });
-        persistState();
-        state.editingId = null;
-        state.editAmountValue = '';
-        render();
       }
 
       function importCsv() {
