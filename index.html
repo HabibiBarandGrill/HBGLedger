@@ -100,35 +100,12 @@
         justify-self: end;
       }
     }
-    .square-switcher .period-switcher,
-    .square-switcher .period-switcher button { border-radius: 0 !important; }
-    .grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
     .card {
       border-radius: 16px;
       padding: 18px;
       border: 2px solid #f05e1b;
       transition: border-color 0.2s ease;
       background: #261813;
-    }
-    .metric-card {
-      border: 1px solid #f05e1b;
-      box-sizing: border-box;
-      min-width: 0;
-      max-width: 100%;
-      overflow: hidden;
-      container-type: inline-size;
-    }
-    .metric-card > div:last-child {
-      display: block;
-      min-width: 0;
-      max-width: 100%;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: clip;
-      overflow-wrap: normal;
-      word-break: normal;
-      line-height: 1.2;
-      font-size: clamp(0.65rem, 8cqi, 1.5rem);
     }
     .table-outer {
       border: 1px solid #f05e1b;
@@ -264,16 +241,6 @@
         margin-top: 8px;
         padding-top: 8px;
         border-top: 1px solid rgba(240, 94, 27, 0.45);
-      }
-      .mobile-nav-session-info {
-        text-transform: uppercase;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 4px 12px 8px;
-        font-size: 12px;
-        color: #fff1dc;
       }
       .mobile-nav-menu button.mobile-signout {
         border: 1px solid #f05e1b;
@@ -567,10 +534,6 @@
       ];
 
       var PERSISTED_KEYS = [
-        'monthlyYear',
-        'monthlyMonth',
-        'monthlyAllMonths',
-        'monthlyAllYears',
         'empSummaryMode',
         'empSummaryYear',
         'empSummaryMonth',
@@ -1299,10 +1262,6 @@
         var defaultYear = new Date().getFullYear();
         var defaultMonth = new Date().getMonth() + 1;
         var defaults = {
-          monthlyYear: defaultYear,
-          monthlyMonth: defaultMonth,
-          monthlyAllMonths: false,
-          monthlyAllYears: false,
           empSummaryMode: 'all',
           empSummaryYear: defaultYear,
           empSummaryMonth: defaultMonth,
@@ -1352,10 +1311,6 @@
           var validTypes = ['all', 'Deposit', 'Withdraw'];
 
           return {
-            monthlyYear: Number.isFinite(Number(parsed.monthlyYear)) ? Number(parsed.monthlyYear) : fallbackYr,
-            monthlyMonth: Number.isFinite(Number(parsed.monthlyMonth)) ? Number(parsed.monthlyMonth) : fallbackMo,
-            monthlyAllMonths: typeof parsed.monthlyAllMonths === 'boolean' ? parsed.monthlyAllMonths : defaults.monthlyAllMonths,
-            monthlyAllYears: typeof parsed.monthlyAllYears === 'boolean' ? parsed.monthlyAllYears : defaults.monthlyAllYears,
             empSummaryMode: validModes.indexOf(parsed.empSummaryMode) !== -1 ? parsed.empSummaryMode : 'all',
             empSummaryYear: Number.isFinite(Number(parsed.empSummaryYear)) ? Number(parsed.empSummaryYear) : fallbackYr,
             empSummaryMonth: Number.isFinite(Number(parsed.empSummaryMonth)) ? Number(parsed.empSummaryMonth) : fallbackMo,
@@ -1420,7 +1375,6 @@
         showAddTxModal: false,
         editingId: null,
         editAmountValue: '',
-        pendingDeleteId: null,
         confirmClearRecords: false,
         employeeInfoSearch: '',
         employeeInfoStatus: null,
@@ -1464,7 +1418,6 @@
         state.editRosterPositionValue = ROSTER_ROLES[ROSTER_ROLES.length - 1];
         state.showRemoveRosterPicker = false;
         state.removeRosterSelectedId = '';
-        state.pendingDeleteId = null;
         state.confirmClearRecords = false;
         state.showAddTxModal = false;
         if (state.manualTxFeedback && state.manualTxFeedback.type === 'error') state.manualTxFeedback = null;
@@ -1767,19 +1720,12 @@
           .sort(function (a, b) { return b - a; });
 
         var fallbackYear = availableYears[0] || currentYear;
-        var activeMonthlyYear = availableYears.indexOf(state.monthlyYear) !== -1 ? state.monthlyYear : fallbackYear;
-        var activeMonthlyMonth = state.monthlyMonth >= 1 && state.monthlyMonth <= 12 ? state.monthlyMonth : 12;
         var activeEmpSummaryYear = availableYears.indexOf(state.empSummaryYear) !== -1 ? state.empSummaryYear : fallbackYear;
         var activeEmpSummaryMonth = state.empSummaryMonth >= 1 && state.empSummaryMonth <= 12 ? state.empSummaryMonth : 12;
         var activeTop5Year = availableYears.indexOf(state.top5Year) !== -1 ? state.top5Year : fallbackYear;
         var activeTop5Month = state.top5Month >= 1 && state.top5Month <= 12 ? state.top5Month : 12;
         var activeRecordsFilterYear = availableYears.indexOf(state.recordsFilterYear) !== -1 ? state.recordsFilterYear : fallbackYear;
         var activeRecordsFilterMonth = state.recordsFilterMonth >= 1 && state.recordsFilterMonth <= 12 ? state.recordsFilterMonth : 12;
-
-        var monthlyDeposit = 0;
-        var monthlyWithdraw = 0;
-        var monthlyTips = 0;
-        var monthlyDoclFees = 0;
 
         var totalsAgg = { deposit: 0, withdraw: 0, tips: 0, docl: 0 };
         var monthBuckets = {};
@@ -1817,15 +1763,6 @@
           else totalsAgg.withdraw += r.amount;
           totalsAgg.tips += r.meta.tipAmount;
           if (r.meta.hasDoCL) totalsAgg.docl += r.amount;
-
-          var yearMatches = state.monthlyAllYears || r.year === activeMonthlyYear;
-          var monthMatches = state.monthlyAllMonths || r.month === activeMonthlyMonth;
-          if (yearMatches && monthMatches) {
-            if (dep) monthlyDeposit += r.amount;
-            else monthlyWithdraw += r.amount;
-            monthlyTips += r.meta.tipAmount;
-            if (r.meta.hasDoCL) monthlyDoclFees += r.amount;
-          }
 
           if (matchesPeriod(state.empSummaryMode, activeEmpSummaryYear, activeEmpSummaryMonth, r)) {
             accumulateEmployeeRecordStats(empSummaryMap, r);
@@ -1911,8 +1848,6 @@
           recordsWithBalance: recordsWithBalance,
           periodFilteredRecords: periodFilteredRecords,
           availableYears: availableYears,
-          activeMonthlyYear: activeMonthlyYear,
-          activeMonthlyMonth: activeMonthlyMonth,
           activeEmpSummaryYear: activeEmpSummaryYear,
           activeEmpSummaryMonth: activeEmpSummaryMonth,
           activeTop5Year: activeTop5Year,
@@ -1921,13 +1856,6 @@
           activeRecordsFilterYear: activeRecordsFilterYear,
           activeRecordsFilterMonth: activeRecordsFilterMonth,
           employeesSummaryList: employeesSummaryList,
-          periodMetrics: {
-            monthlyDeposit: monthlyDeposit,
-            monthlyWithdraw: monthlyWithdraw,
-            monthlyTips: monthlyTips,
-            monthlyDoclFees: monthlyDoclFees,
-            monthlyCashFlow: monthlyDeposit - monthlyWithdraw,
-          },
           overviewTotals: totalsAgg,
           overviewMonthlyRows: Object.keys(monthBuckets)
             .map(function (k) { return monthBuckets[k]; })
@@ -1942,22 +1870,6 @@
 
       function applyThemeClass() {
         document.documentElement.classList.add('dark');
-      }
-
-      function renderMetricCard(title, value, valueColorClass) {
-        var valClass = valueColorClass ? ' ' + valueColorClass : '';
-        return (
-          '<div class="metric-card rounded-2xl p-4 sm:p-5 shadow-sm" style="background-color: #36211A;">' +
-          '<div class="text-xs font-medium uppercase tracking-wider text-slate-400">' +
-          escapeHtml(title) +
-          '</div>' +
-          '<div class="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight' +
-          valClass +
-          '">' +
-          escapeHtml(value) +
-          '</div>' +
-          '</div>'
-        );
       }
 
       function renderSegmentedButtons(items, isActiveFn, buildAttrsFn, customBg, afterFn) {
@@ -2968,12 +2880,6 @@ function formatShortDate(isoDateStr) {
         });
       }
 
-      function buildOverviewPeriodPrefix(allMonths, monthNum, allYears, yearNum) {
-        var monthLabel = allMonths ? '' : MONTH_NAMES[monthNum - 1] || '';
-        var yearLabel = allYears ? '' : String(yearNum || '');
-        return [monthLabel, yearLabel].filter(Boolean).join(' ') || 'Total';
-      }
-
       function renderEmployeeStatsSection(data) {
         var currentEmpLimit = sanitizeRecordLimit(state.empSummaryLimit);
         var empSummaryBuilt = buildEmployeeSummaryPageData(
@@ -3108,34 +3014,7 @@ function formatShortDate(isoDateStr) {
       }
 
       function renderDashboardView(data) {
-        var pm = data.periodMetrics;
-        var monthlyCashFlowColorClass =
-          pm.monthlyCashFlow >= 0
-            ? 'text-emerald-400'
-            : 'bright-red-num';
-
-        var allMonthsSelected = Boolean(state.monthlyAllMonths);
-        var allYearsSelected = Boolean(state.monthlyAllYears);
-        var periodPrefix = buildOverviewPeriodPrefix(
-          allMonthsSelected,
-          data.activeMonthlyMonth,
-          allYearsSelected,
-          data.activeMonthlyYear
-        );
-
         var tot = data.overviewTotals;
-        var totalCashFlow = tot.deposit - tot.withdraw;
-        var totalCashFlowColorClass = totalCashFlow >= 0 ? 'text-emerald-400' : 'bright-red-num';
-
-        var totalsCardsHtml =
-          '<section class="grid-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">' +
-          renderMetricCard('Total Deposits', formatCurrency(tot.deposit), 'text-emerald-400') +
-          renderMetricCard('Total Withdraw', formatCurrency(tot.withdraw), 'bright-red-num') +
-          renderMetricCard('Total Tips', formatCurrency(tot.tips), 'text-purple-400') +
-          renderMetricCard('Total DoCL Fees', formatCurrency(tot.docl), 'bright-red-num') +
-          renderMetricCard('Current Balance', formatCurrency(Math.abs(totalCashFlow)), totalCashFlowColorClass) +
-          '</section>';
-
         var ovPage = buildOverviewPageData(data);
         var isYearlyView = ovPage.mode === 'yearly';
         var periodHeader = isYearlyView ? 'Year' : 'Month';
@@ -3374,11 +3253,10 @@ function formatShortDate(isoDateStr) {
         );
       }
 
-      function renderConfirmModal(data) {
+      function renderConfirmModal() {
         if (
           !state.showEditRosterPositionPicker &&
           !state.showRemoveRosterPicker &&
-          !state.pendingDeleteId &&
           !state.confirmClearRecords &&
           !state.showAddTxModal
         ) {
@@ -3522,28 +3400,17 @@ function formatShortDate(isoDateStr) {
         var confirmAction = '';
         var confirmLabel = 'Confirm';
 
-        if (state.pendingDeleteId) {
-          var targetRec = data.recordsWithBalance.find(function (r) { return r.id === state.pendingDeleteId; });
-          modalTitle = 'Delete Bank Record?';
-          modalMessage = targetRec
-            ? 'Are you sure you want to delete transaction "' + targetRec.id + '" (' + formatCurrency(targetRec.amount) + ')?'
-            : 'Are you sure you want to delete this bank record?';
-          confirmAction = 'confirm-delete-row';
-          confirmLabel = 'DELETE';
-        } else if (state.confirmClearRecords) {
-          modalTitle = 'Clear All Records?';
-          modalMessage = 'Are you sure you want to clear all records? Tip payment history is kept, but manual tip edits are reset.';
+        if (state.confirmClearRecords) {
+          modalTitle = 'ARE YOU SURE WANT TO CLEAR ALL?';
+          modalMessage = '';
           confirmAction = 'confirm-clear-records';
-          confirmLabel = 'CLEAR RECORDS';
+          confirmLabel = 'CLEAR';
         }
 
         var isClearRecords = confirmAction === 'confirm-clear-records';
-        var isDeleteRecord = confirmAction === 'confirm-delete-row';
         var buttonClasses = isClearRecords
           ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] border border-red-500 text-red-500 shadow-sm'
-          : isDeleteRecord
-            ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] border border-red-500 text-red-500 hover:bg-[#462b22] transition-colors shadow-sm'
-            : 'px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] hover:bg-[#ff4747] text-white transition-colors shadow-sm';
+          : 'px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] hover:bg-[#ff4747] text-white transition-colors shadow-sm';
 
         return renderModalShell(
           '',
@@ -3610,7 +3477,6 @@ function formatShortDate(isoDateStr) {
             '</span>';
         }
 
-        var activeManualType = normalizeTxType(state.manualTxType);
 
         return (
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6" style="background-color: #261813; border-color: #f05e1b;">' +
@@ -3794,7 +3660,7 @@ function formatShortDate(isoDateStr) {
           '<main class="wrap w-full px-4 sm:px-6 lg:px-8 py-8">' +
           bodyContent +
           '</main>' +
-          renderConfirmModal(data) +
+          renderConfirmModal() +
           '</div>';
 
         if (window.habibiRole === 'docl') {
@@ -4383,9 +4249,7 @@ function formatShortDate(isoDateStr) {
         render();
       }
 
-      function handleAction(action, id, person, rawYear, rawMonth) {
-        var yearVal = parseInt(rawYear, 10);
-        var monthVal = parseInt(rawMonth, 10);
+      function handleAction(action, id, person) {
 
         if (action === 'open-add-tx') {
           resetModalState();
@@ -4452,24 +4316,6 @@ function formatShortDate(isoDateStr) {
           stepPage('employeeInfoPage', -1, getEmployeeInfoTotalPages, syncEmployeeInfoTableView);
         } else if (action === 'empinfo-next-page') {
           stepPage('employeeInfoPage', 1, getEmployeeInfoTotalPages, syncEmployeeInfoTableView);
-        } else if (action === 'set-monthly-year') {
-          if (rawYear === 'all') {
-            state.monthlyAllYears = true;
-          } else if (Number.isFinite(yearVal)) {
-            state.monthlyAllYears = false;
-            state.monthlyYear = yearVal;
-          }
-          persistState();
-          render();
-        } else if (action === 'set-monthly-month') {
-          if (rawMonth === 'all') {
-            state.monthlyAllMonths = true;
-          } else if (Number.isFinite(monthVal)) {
-            state.monthlyAllMonths = false;
-            state.monthlyMonth = monthVal;
-          }
-          persistState();
-          render();
         } else if (action === 'emp-mode-monthly' || action === 'emp-mode-yearly' || action === 'emp-mode-all') {
           state.empSummaryMode = action.replace('emp-mode-', '');
           state.empSummaryPage = 1;
@@ -4537,23 +4383,6 @@ function formatShortDate(isoDateStr) {
         } else if (action === 'cancel-edit') {
           state.editingId = null;
           render();
-        } else if (action === 'request-delete-row') {
-          resetModalState();
-          state.pendingDeleteId = id;
-          render();
-        } else if (action === 'confirm-delete-row') {
-          var deleteId = state.pendingDeleteId;
-          resetModalState();
-          if (deleteId) {
-            state.records.filter(function (r) { return r.id === deleteId; }).forEach(function (r) {
-              var key = normalizePersonKey(parseDescriptionMetadata(r.description).saleBy);
-              if (state.tipAdjustments[key] < 0) delete state.tipAdjustments[key];
-            });
-            state.records = state.records.filter(function (r) { return r.id !== deleteId; });
-            persistState();
-            if (state.editingId === deleteId) state.editingId = null;
-          }
-          render();
         } else if (action === 'process-person') {
           var pLedger = computeData().tipsLedger;
           var row = pLedger.find(function (item) { return item.personKey === person; });
@@ -4603,9 +4432,7 @@ function formatShortDate(isoDateStr) {
             handleAction(
               actionEl.getAttribute('data-action'),
               actionEl.getAttribute('data-id'),
-              actionEl.getAttribute('data-person'),
-              actionEl.getAttribute('data-year'),
-              actionEl.getAttribute('data-month')
+              actionEl.getAttribute('data-person')
             );
             return;
           }
