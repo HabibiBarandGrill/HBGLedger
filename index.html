@@ -1922,10 +1922,21 @@
           })
           .join('');
 
-        function periodSelect(id, options) {
-          return '<select id="' + escapeHtml(id) + '" style="background-color: #36211A;" class="app-select rounded-lg border border-[#f05e1b] bg-slate-950 px-2.5 py-1 text-xs font-medium">' +
+        function periodSelect(id, options, shape) {
+          return '<select id="' + escapeHtml(id) + '" style="background-color: #36211A;" class="app-select ' + shape + ' border border-[#f05e1b] bg-slate-950 px-2.5 py-1 text-xs font-medium">' +
             options +
             '</select>';
+        }
+
+        // In Month view the two dropdowns are joined, sharing the middle border.
+        var periodHtml = '';
+        if (currentMode === 'monthly' && monthSelectId && yearSelectId) {
+          periodHtml = '<div class="inline-flex items-stretch">' +
+            periodSelect(monthSelectId, monthOpts, 'rounded-l-lg') +
+            periodSelect(yearSelectId, yearOpts, 'rounded-r-lg -ml-px') +
+            '</div>';
+        } else if (currentMode === 'yearly' && yearSelectId) {
+          periodHtml = periodSelect(yearSelectId, yearOpts, 'rounded-lg');
         }
 
         return (
@@ -1937,19 +1948,9 @@
               var action = prefix + '-mode-' + m.key;
               return 'data-action="' + escapeHtml(action) + '"';
             },
-            '#36211A',
-            function (m) {
-              // Each dropdown sits right after its own button.
-              if (m.key === 'monthly' && monthSelectId && currentMode === 'monthly') {
-                return periodSelect(monthSelectId, monthOpts);
-              }
-              var yearHtml = '';
-              if (m.key === 'yearly' && yearSelectId && (currentMode === 'yearly' || currentMode === 'monthly')) {
-                yearHtml = periodSelect(yearSelectId, yearOpts);
-              }
-              return yearHtml;
-            }
+            '#36211A'
           ) +
+          periodHtml +
           '</div>'
         );
       }
@@ -4299,11 +4300,21 @@ function formatShortDate(isoDateStr) {
         } else if (action === 'empinfo-next-page') {
           stepPage('employeeInfoPage', 1, getEmployeeInfoTotalPages, syncEmployeeInfoTableView);
         } else if (action === 'emp-mode-monthly' || action === 'emp-mode-yearly' || action === 'emp-mode-all') {
+          // Leaving All Time starts again from today's month and year.
+          if (state.empSummaryMode === 'all' && action !== 'emp-mode-all') {
+            state.empSummaryYear = new Date().getFullYear();
+            state.empSummaryMonth = new Date().getMonth() + 1;
+          }
           state.empSummaryMode = action.replace('emp-mode-', '');
           state.empSummaryPage = 1;
           persistState();
           render();
         } else if (action === 'top5-mode-monthly' || action === 'top5-mode-yearly' || action === 'top5-mode-all') {
+          // Leaving All Time starts again from today's month and year.
+          if (state.top5Mode === 'all' && action !== 'top5-mode-all') {
+            state.top5Year = new Date().getFullYear();
+            state.top5Month = new Date().getMonth() + 1;
+          }
           state.top5Mode = action.replace('top5-mode-', '');
           persistState();
           render();
@@ -4312,6 +4323,11 @@ function formatShortDate(isoDateStr) {
         } else if (action === 'emp-next-page') {
           stepPage('empSummaryPage', 1, getEmployeeSummaryTotalPages, syncEmployeeSummaryView);
         } else if (action === 'rec-mode-monthly' || action === 'rec-mode-yearly' || action === 'rec-mode-all') {
+          // Leaving All Time starts again from today's month and year.
+          if (state.recordsFilterMode === 'all' && action !== 'rec-mode-all') {
+            state.recordsFilterYear = new Date().getFullYear();
+            state.recordsFilterMonth = new Date().getMonth() + 1;
+          }
           state.recordsFilterMode = action.replace('rec-mode-', '');
           state.recordsPage = 1;
           persistState();
