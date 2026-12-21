@@ -3160,7 +3160,7 @@ function formatShortDate(isoDateStr) {
           '<th class="' + thClass + ' text-center">Total Withdraws</th>' +
           '<th class="' + thClass + ' text-center">Total Tips</th>' +
           '<th class="' + thClass + ' text-center">Total DoCL Fees</th>' +
-          '<th class="' + thClass + ' text-center">Current Cash Flow</th>' +
+          '<th class="' + thClass + ' text-center">Current Balance</th>' +
           '</tr>';
         var totalCell = 'py-3 px-4 text-center whitespace-nowrap font-normal';
         var totalsRowHtml =
@@ -4347,8 +4347,8 @@ function formatShortDate(isoDateStr) {
           state.manualTxFeedback = {
             type: 'error',
             message: amountMissing && descMissing
-              ? 'Amount and description are required.'
-              : amountMissing ? 'Enter a valid amount.' : 'Enter a description.',
+              ? 'AMOUNT OR DESCRIPTION IS REQUIRED.'
+              : amountMissing ? 'ENTER AN AMOUNT.' : 'ENTER A DESCRIPTION.',
           };
           render();
           return;
