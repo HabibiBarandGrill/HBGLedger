@@ -307,6 +307,26 @@
         text-align: center;
       }
     }
+
+    /* No white focus ring on search boxes, page number boxes and CSV import */
+    input[type="search"]:focus,
+    input[type="search"]:focus-visible,
+    input[id$="-page-input"]:focus,
+    input[id$="-page-input"]:focus-visible,
+    #csv-textarea:focus,
+    #csv-textarea:focus-visible {
+      outline: none !important;
+      box-shadow: none !important;
+      border-color: #f05e1b !important;
+    }
+    /* Page number box arrows in the site's orange instead of the default white */
+    input[id$="-page-input"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      width: 10px;
+      height: 16px;
+      cursor: pointer;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' fill='none' stroke='%23f05e1b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3'/%3E%3C/svg%3E") center / 10px 16px no-repeat;
+    }
   </style>
 </head>
 <body class="antialiased bg-[#171717] text-slate-100 transition-colors duration-200">
@@ -3897,9 +3917,30 @@ function formatShortDate(isoDateStr) {
       function bindPaginationInput(inputId, buildFn, pageKey, syncFn) {
         var pageInput = document.getElementById(inputId);
         if (!pageInput) return;
+        // Switch as soon as the number changes. Arrows apply at once; typing waits briefly so "12" can be finished.
+        var typingTimer = null;
+        pageInput.addEventListener('input', function (e) {
+          clearTimeout(typingTimer);
+          var go = function () {
+            if (!pageInput.isConnected || pageInput.value === '') return;
+            var hadFocus = document.activeElement === pageInput;
+            applyManualPage(inputId, buildFn, pageKey, syncFn);
+            var fresh = document.getElementById(inputId);
+            if (hadFocus && fresh) {
+              fresh.focus({ preventScroll: true });
+              // Re-set the value so the cursor sits after the number
+              var v = fresh.value;
+              fresh.value = '';
+              fresh.value = v;
+            }
+          };
+          if (/^(insert|delete)/.test(e.inputType || '')) typingTimer = setTimeout(go, 600);
+          else go();
+        });
         pageInput.addEventListener('keydown', function (e) {
           if (e.key === 'Enter') {
             e.preventDefault();
+            clearTimeout(typingTimer);
             applyManualPage(inputId, buildFn, pageKey, syncFn);
           }
         });
@@ -4396,6 +4437,41 @@ function formatShortDate(isoDateStr) {
             state.mobileNavOpen = false;
             render();
           }
+        });
+
+        // Left/right keyboard arrows switch pages
+        var lastPagerAction = '';
+        document.addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-action$="-prev-page"], [data-action$="-next-page"]');
+          if (btn) lastPagerAction = btn.getAttribute('data-action').split('-')[0];
+        }, true);
+        document.addEventListener('keydown', function (e) {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+          if (document.querySelector('[aria-modal="true"]')) return;
+          // Leave the arrows alone while typing or choosing from a dropdown (the page number box is the exception)
+          var t = e.target;
+          if (t.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !/-page-input$/.test(t.id))) return;
+          var suffix = e.key === 'ArrowLeft' ? '-prev-page' : '-next-page';
+          var onScreen = Array.prototype.filter.call(
+            document.querySelectorAll('#app [data-action$="' + suffix + '"]'),
+            function (btn) {
+              var r = btn.getBoundingClientRect();
+              return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight;
+            }
+          );
+          // With two tables on screen, stay with the one whose buttons were last used
+          var target = onScreen.filter(function (btn) {
+            return btn.getAttribute('data-action').split('-')[0] === lastPagerAction;
+          })[0] || onScreen[0];
+          // No page buttons on screen: fall back to the only pager on this tab, if there is just one
+          if (!target) {
+            var all = document.querySelectorAll('#app [data-action$="' + suffix + '"]');
+            if (all.length === 1) target = all[0];
+          }
+          if (!target) return;
+          e.preventDefault();
+          target.click();
         });
 
         var appEl = document.getElementById('app');
