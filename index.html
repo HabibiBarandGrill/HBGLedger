@@ -549,6 +549,7 @@
       var NAV_TABS = [
         { key: 'dashboard', action: 'tab-dashboard', label: 'DASHBOARD' },
         { key: 'tips', action: 'tab-tips', label: 'EMPLOYEE DATA' },
+        { key: 'history', action: 'tab-history', label: 'TIP DATA' },
         { key: 'roster', action: 'tab-roster', label: 'ROSTER' },
         { key: 'employees', action: 'tab-employees', label: 'EMPLOYEE INFO' },
       ];
@@ -1394,6 +1395,7 @@
         manualTxInvalid: { amount: false, desc: false },
         showAddTxModal: false,
         confirmClearRecords: false,
+        confirmClearTips: false,
         employeeInfoSearch: '',
         employeeInfoStatus: null,
         employeeInfoSyncing: false,
@@ -1437,6 +1439,7 @@
         state.showRemoveRosterPicker = false;
         state.removeRosterSelectedId = '';
         state.confirmClearRecords = false;
+        state.confirmClearTips = false;
         state.showAddTxModal = false;
         if (state.manualTxFeedback && state.manualTxFeedback.type === 'error') state.manualTxFeedback = null;
         state.manualTxInvalid = { amount: false, desc: false };
@@ -2982,7 +2985,7 @@ function formatShortDate(isoDateStr) {
       }
 
       function overviewRowLabel(row, isYearly) {
-        return isYearly ? String(row.year) : (MONTH_NAMES[row.month - 1] || '') + ' ' + row.year;
+        return isYearly ? String(row.year) : (MONTH_NAMES[row.month - 1] || '').toUpperCase() + ' - ' + row.year;
       }
 
       function buildOverviewPageData(data) {
@@ -3262,6 +3265,7 @@ function formatShortDate(isoDateStr) {
           !state.showEditRosterPositionPicker &&
           !state.showRemoveRosterPicker &&
           !state.confirmClearRecords &&
+          !state.confirmClearTips &&
           !state.showAddTxModal
         ) {
           return '';
@@ -3409,9 +3413,14 @@ function formatShortDate(isoDateStr) {
           modalMessage = '';
           confirmAction = 'confirm-clear-records';
           confirmLabel = 'CLEAR';
+        } else if (state.confirmClearTips) {
+          modalTitle = 'ARE YOU SURE WANT TO CLEAR ALL?';
+          modalMessage = '';
+          confirmAction = 'confirm-clear-tips';
+          confirmLabel = 'CLEAR';
         }
 
-        var isClearRecords = confirmAction === 'confirm-clear-records';
+        var isClearRecords = confirmAction === 'confirm-clear-records' || confirmAction === 'confirm-clear-tips';
         var buttonClasses = isClearRecords
           ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] border border-red-500 text-red-500 shadow-sm'
           : 'px-4 py-2 rounded-xl text-sm font-semibold bg-[#ff2a2a] hover:bg-[#ff4747] text-white transition-colors shadow-sm';
@@ -3541,7 +3550,7 @@ function formatShortDate(isoDateStr) {
         );
       }
 
-      function renderTipsView(data) {
+      function renderTipsCard(data) {
         var ledger = data.tipsLedger;
         var totalOwedTips = data.totalOwedTips;
         var processAllLocked = totalOwedTips <= 0;
@@ -3568,7 +3577,6 @@ function formatShortDate(isoDateStr) {
               .join('');
 
         return (
-          '<div class="space-y-8">' +
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
           '<div><h2 class="text-lg font-semibold uppercase">TIPS</h2></div>' +
@@ -3586,12 +3594,107 @@ function formatShortDate(isoDateStr) {
           '<th class="py-3 px-5 font-semibold text-center">Action</th>' +
           '</tr></thead><tbody id="tips-ledger-tbody" class="divide-y divide-slate-800/70 text-sm">' +
           tipsRowsHtml +
-          '</tbody></table></div></div></section>' +
+          '</tbody></table></div></div></section>'
+        );
+      }
+
+      function renderTipsView(data) {
+        return (
+          '<div class="space-y-8">' +
           renderTopFiveSection(data) +
           renderEmployeeStatsSection(data) +
           '</div>'
         );
       }
+
+      function renderTipHistoryView() {
+        return '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color:#261813;border-color:#f05e1b;">' +
+          '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
+          '<h2 class="text-base font-semibold uppercase">TIPS PROCESSED</h2>' +
+          '<div class="flex flex-wrap items-center gap-3">' +
+          '<input id="tip-history-search" type="search" value="' + escapeHtml(state.historySearch || '') + '" placeholder="Search" style="background-color:#36211A;" class="w-48 sm:w-56 rounded-xl border border-[#f05e1b] px-3 py-1.5 text-xs sm:text-sm" />' +
+          renderModeSwitcher('hist', state.historyMode || 'all', historyYears(), historyYear(), MONTH_NAMES, historyMonth(), 'hist-year-select', 'hist-month-select') +
+          renderLimitSelect('tip-history-limit', sanitizeRecordLimit(state.historyLimit), 'Rows per page') +
+          '<button type="button" ' +
+          getNoDataButtonAttrs(!state.paidTipIds || Object.keys(state.paidTipIds).length === 0) +
+          ' data-action="clear-all-processed-tips" style="background-color:#36211A;" class="' +
+          escapeHtml(getNoDataButtonClass('px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase bright-red-num border border-[#ff2a2a]/40 hover:bg-[#ff2a2a]/10 transition-colors', !state.paidTipIds || Object.keys(state.paidTipIds).length === 0)) +
+          '">CLEAR TIPS</button>' +
+          '</div></div>' + renderTipHistoryResults() + '</section>';
+      }
+
+      function historyYears() {
+        var years = Array.from(new Set(state.records.map(function (r) { return extractYearMonth(r.timestamp).year; }).filter(Boolean)))
+          .sort(function (a, b) { return b - a; });
+        return years.length ? years : [new Date().getFullYear()];
+      }
+      function historyYear() {
+        var years = historyYears();
+        return years.indexOf(state.historyYear) >= 0 ? state.historyYear : years[0];
+      }
+      function historyMonth() { return state.historyMonth || new Date().getMonth() + 1; }
+
+      function currentHistoryPage() {
+        var status = document.getElementById('tip-history-page-input');
+        return { totalPages: status ? parseInt(status.max, 10) : 1 };
+      }
+      function bindHistoryPager() {
+        bindPaginationInput('tip-history-page-input', currentHistoryPage, 'historyPage', syncTipHistory);
+      }
+      function syncTipHistory() {
+        replaceElementHtml('tip-history-results', renderTipHistoryResults());
+        applyMobileTableLabels();
+        bindHistoryPager();
+      }
+
+      function renderTipHistoryResults() {
+        var mode = state.historyMode || 'all';
+        var year = historyYear();
+        var query = String(state.historySearch || '').trim().toLowerCase();
+        var rows = state.records.map(function (r) {
+          var meta = parseDescriptionMetadata(r.description);
+          return { paid: state.paidTipIds[tipId(r)], key: tipId(r), name: cleanPersonName(meta.saleBy), id: r.id, sale: r.timestamp, tip: meta.tipAmount };
+        }).filter(function (x) {
+          if (!x.paid || !(x.tip > 0)) return false;
+          if (mode !== 'all') {
+            var ym = extractYearMonth(x.sale);
+            if (ym.year !== year || (mode === 'monthly' && ym.month !== historyMonth())) return false;
+          }
+          return !query || [x.id, x.sale, x.name, formatCurrency(x.tip)].join(' ').toLowerCase().indexOf(query) >= 0;
+        });
+        rows.sort(function (a, b) { return parseTimestampSortValue(b.sale) - parseTimestampSortValue(a.sale); });
+        var page = paginateItems(rows, state.historyLimit, state.historyPage);
+        state.historyPage = page.page;
+        var cell = '<td class="py-3 px-4 text-center whitespace-nowrap">';
+        return '<div id="tip-history-results" class="table-outer overflow-hidden" style="background-color:#36211A;border-color:#f05e1b;">' +
+          '<div class="table-scroll" style="overflow-x:auto;"><table class="w-full border-collapse text-sm" style="background-color:#36211A;"><thead>' +
+          '<tr style="background-color:#170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
+          ['Transaction ID', 'Sale Date', 'Name', 'Tip Amount', 'Action'].map(function (h) { return '<th class="py-3 px-4 font-semibold text-center">' + h + '</th>'; }).join('') +
+          '</tr></thead><tbody class="divide-y divide-slate-800/70">' +
+          (page.slice.length ? page.slice.map(function (x) {
+            return '<tr class="hover:bg-slate-800/40 transition-colors">' + cell + escapeHtml(x.id) + '</td>' +
+              cell + escapeHtml(x.sale) + '</td>' + cell + escapeHtml(x.name) + '</td>' + cell + escapeHtml(formatCurrency(x.tip)) + '</td>' +
+              cell + '<button type="button" data-action="undo-tip" data-id="' + escapeHtml(x.key) + '" class="px-3.5 py-1.5 rounded-xl text-xs bg-[#36211A] text-red-500 border border-red-500">UNDO</button></td></tr>';
+          }).join('') : '<tr><td colspan="5" class="py-8 text-center text-slate-400"></td></tr>') +
+          '</tbody></table></div>' +
+          renderPaginationControls({ containerId: 'tip-history-pagination', statusId: 'tip-history-page-status', inputId: 'tip-history-page-input', page: page.page, totalPages: page.totalPages, prevAction: 'hist-prev-page', nextAction: 'hist-next-page', countLabel: '', bgColor: '#170D09', controlStyle: { bgColor: '#36211A', borderColor: '#f05e1b' } }) +
+          '</div>';
+      }
+
+      document.addEventListener('input', function (e) {
+        if (e.target.id !== 'tip-history-search') return;
+        state.historySearch = e.target.value;
+        state.historyPage = 1;
+        syncTipHistory();
+      });
+
+      document.addEventListener('change', function (e) {
+        var key = { 'tip-history-limit': 'historyLimit', 'hist-year-select': 'historyYear', 'hist-month-select': 'historyMonth' }[e.target.id];
+        if (!key) return;
+        state[key] = parseInt(e.target.value, 10);
+        state.historyPage = 1;
+        render();
+      });
 
       function render() {
         applyThemeClass();
@@ -3601,6 +3704,8 @@ function formatShortDate(isoDateStr) {
         var bodyContent = '';
         if (state.activeTab === 'dashboard') {
           bodyContent = renderDashboardView(data);
+        } else if (state.activeTab === 'history' && window.habibiRole !== 'docl') {
+          bodyContent = '<div class="space-y-8">' + renderTipsCard(data) + renderTipHistoryView() + '</div>';
         } else if (state.activeTab === 'roster') {
           bodyContent = renderRosterView();
         } else if (state.activeTab === 'employees') {
@@ -3609,7 +3714,7 @@ function formatShortDate(isoDateStr) {
           bodyContent = renderTipsView(data);
         }
 
-        var visibleTabs = NAV_TABS.filter(function (tab) { return !(window.habibiRole === 'docl' && tab.key === 'employees'); });
+        var visibleTabs = NAV_TABS.filter(function (tab) { return !(window.habibiRole === 'docl' && (tab.key === 'employees' || tab.key === 'history')); });
         if (window.habibiRole === 'docl' && state.activeTab === 'employees') state.activeTab = 'dashboard';
         var navHtml = visibleTabs.map(function (tab) {
           var isActive = state.activeTab === tab.key;
@@ -4177,8 +4282,8 @@ function formatShortDate(isoDateStr) {
         }, 0);
       }
 
-      function settleTipRow(row) {
-        recordsSoldBy(row.personKey).forEach(function (r) { state.paidTipIds[tipId(r)] = true; });
+      function settleTipRow(row, processedAt) {
+        recordsSoldBy(row.personKey).forEach(function (r) { state.paidTipIds[tipId(r)] = state.paidTipIds[tipId(r)] || processedAt || new Date().toISOString(); });
         delete state.tipAdjustments[row.personKey];
       }
 
@@ -4288,6 +4393,28 @@ function formatShortDate(isoDateStr) {
           addManualTransaction();
         } else if (action === 'toggle-mobile-menu') {
           state.mobileNavOpen = !state.mobileNavOpen;
+          render();
+        } else if (action.indexOf('hist-mode-') === 0) {
+          state.historyMode = action.slice(10);
+          state.historyPage = 1;
+          render();
+        } else if (action === 'hist-prev-page' || action === 'hist-next-page') {
+          state.historyPage = (state.historyPage || 1) + (action === 'hist-next-page' ? 1 : -1);
+          render();
+        } else if (action === 'undo-tip') {
+          delete state.paidTipIds[String(id)];
+          persistState();
+          render();
+        } else if (action === 'clear-all-processed-tips') {
+          if (!state.paidTipIds || Object.keys(state.paidTipIds).length === 0) return;
+          resetModalState();
+          state.confirmClearTips = true;
+          render();
+        } else if (action === 'confirm-clear-tips') {
+          state.paidTipIds = {};
+          state.historyPage = 1;
+          resetModalState();
+          persistState();
           render();
         } else if (action.indexOf('tab-') === 0) {
           state.activeTab = action.slice(4);
@@ -4542,6 +4669,7 @@ function formatShortDate(isoDateStr) {
           state.empSummaryPage = 1;
           syncEmployeeSummaryView();
         });
+        bindHistoryPager();
         bindPaginationInput('employee-summary-page-input', currentSummaryPage, 'empSummaryPage', syncEmployeeSummaryView);
 
         bindSelectChange('roster-name-select', function (e) {
