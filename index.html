@@ -303,12 +303,28 @@
       .table-scroll tbody td[data-label=""]::before {
         display: none;
       }
-      .table-scroll tbody tr.role-divider {
-        margin-bottom: 6px;
+      .table-scroll tbody#roster-tbody tr.role-divider > td {
+        border-top: none;
       }
-      .table-scroll tbody tr.role-divider td {
-        display: block;
-        text-align: center;
+
+      /* Match every tab's mobile cards to the Roster cards */
+      .table-scroll tbody tr,
+      .table-scroll tbody tr ~ tr {
+        border: 1px solid rgba(240, 94, 27, 0.55) !important;
+      }
+      .table-scroll tbody td {
+        border-bottom: 1px solid rgba(148, 163, 184, 0.2) !important;
+        font-size: 12px;
+        font-weight: 400;
+      }
+      .table-scroll tbody td:last-child {
+        border-bottom: none !important;
+      }
+      .table-scroll tbody td > button {
+        justify-self: end;
+        padding: 4px 10px;
+        border-radius: 8px;
+        text-transform: uppercase;
       }
     }
 
