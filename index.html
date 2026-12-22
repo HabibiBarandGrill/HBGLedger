@@ -157,6 +157,10 @@
     th, td { padding: 10px 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
     th { text-align: left; font-size: 12px; opacity: 0.75; }
     tbody#roster-tbody td { border-bottom: none; }
+    .roster-actions { display: flex; justify-content: center; gap: 8px; padding: 0 8px; }
+    @media (max-width: 640px) {
+      .roster-actions { justify-content: flex-end; padding: 0; }
+    }
     tbody#roster-tbody tr.role-divider > td {
       border-top: 1px solid rgba(203, 213, 225, 0.24);
     }
@@ -555,6 +559,7 @@
       ];
 
       var PERSISTED_KEYS = [
+        'knownEmployeeNames',
         'empSummaryMode',
         'empSummaryYear',
         'empSummaryMonth',
@@ -1299,6 +1304,7 @@
           recordsPage: 1,
           records: [],
           roster: [],
+          knownEmployeeNames: null,
           owedOverrides: {},
           tipSettlements: {},
           paidTipIds: {},
@@ -1348,6 +1354,7 @@
             recordsPage: sanitizePageNumber(parsed.recordsPage, Number.MAX_SAFE_INTEGER),
             records: normalizeStoredRecords(parsed.records),
             roster: normalizeRosterList(parsed.roster),
+            knownEmployeeNames: Array.isArray(parsed.knownEmployeeNames) ? parsed.knownEmployeeNames : null,
             owedOverrides: normalizeOverridesMap(parsed.owedOverrides),
             tipSettlements: normalizeSettlementsMap(parsed.tipSettlements),
             paidTipIds: Object.assign({}, parsed.paidTipIds),
@@ -1381,9 +1388,7 @@
         rosterNameInput: '',
         rosterRoleInput: '',
         rosterFeedback: null,
-        showEditRosterPositionPicker: false,
         editRosterPositionMemberId: '',
-        editRosterPositionValue: ROSTER_ROLES[ROSTER_ROLES.length - 1],
         showRemoveRosterPicker: false,
         removeRosterSelectedId: '',
         csvText: '',
@@ -1433,9 +1438,7 @@
       }
 
       function resetModalState() {
-        state.showEditRosterPositionPicker = false;
         state.editRosterPositionMemberId = '';
-        state.editRosterPositionValue = ROSTER_ROLES[ROSTER_ROLES.length - 1];
         state.showRemoveRosterPicker = false;
         state.removeRosterSelectedId = '';
         state.confirmClearRecords = false;
@@ -2585,7 +2588,15 @@ function formatShortDate(isoDateStr) {
 
             return (
               '<tr class="' + trClass + '">' +
-              '<td class="py-3 px-3 text-center text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(normalizedRole) + '</td>' +
+              '<td class="py-3 px-3 text-center text-xs text-slate-300 whitespace-nowrap">' +
+              (member.id === state.editRosterPositionMemberId
+                ? '<select id="roster-inline-position-select" aria-label="Position for ' + escapeHtml(member.name) + '" style="background-color: #36211A;" class="app-select rounded-lg border border-[#f05e1b] px-2 py-1 text-xs">' +
+                  ROSTER_ROLES.map(function (r) {
+                    return '<option value="' + escapeHtml(r) + '"' + (r === normalizedRole ? ' selected' : '') + '>' + escapeHtml(r) + '</option>';
+                  }).join('') +
+                  '</select>'
+                : escapeHtml(normalizedRole)) +
+              '</td>' +
               '<td class="py-3 px-3 text-center text-xs font-normal whitespace-nowrap">' + escapeHtml(member.name) + '</td>' +
               '<td class="py-3 px-3 text-center text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(member.phoneNumber || '—') + '</td>' +
               '<td class="py-3 px-3 text-center text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(member.bankNumber || '—') + '</td>' +
@@ -2593,6 +2604,14 @@ function formatShortDate(isoDateStr) {
               '<td class="py-2.5 px-3 text-center whitespace-nowrap">' + renderDateAndDaysCell(member, 'hireDate', member.hireDate) + '</td>' +
               '<td class="py-2.5 px-3 text-center whitespace-nowrap">' + renderDateAndDaysCell(member, 'promotionDate', member.promotionDate) + '</td>' +
               '<td class="py-3 px-3 text-center text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(displayTz || '—') + '</td>' +
+              '<td class="py-2.5 px-3 text-center whitespace-nowrap">' +
+              '<div class="roster-actions">' +
+              '<button type="button" data-action="open-edit-roster-position-picker" data-id="' + escapeHtml(member.id) + '"' +
+              ' aria-label="Edit ' + escapeHtml(member.name) + '" style="background-color: #36211A;" class="px-2.5 py-1 rounded-lg text-xs uppercase border border-[#f05e1b] transition-colors">' + (member.id === state.editRosterPositionMemberId ? 'CANCEL' : 'EDIT') + '</button>' +
+              '<button type="button" data-action="open-remove-roster-picker" data-id="' + escapeHtml(member.id) + '"' +
+              ' aria-label="Remove ' + escapeHtml(member.name) + '" style="background-color: #36211A; border-color: #ff2a2a; color: #ff2a2a;" class="px-2.5 py-1 rounded-lg text-xs uppercase border hover:bg-[#ff2a2a]/10 transition-colors">REMOVE</button>' +
+              '</div>' +
+              '</td>' +
               '</tr>'
             );
           })
@@ -2640,8 +2659,6 @@ function formatShortDate(isoDateStr) {
             '</span></div>';
         }
 
-        var hasRosterMembers = Array.isArray(state.roster) && state.roster.length > 0;
-        var rosterActionsLocked = !hasRosterMembers;
         var rosterSourceNotice = availableNames.length === 0
           ? '<div class="flex flex-wrap items-center gap-2 text-xs text-amber-300"><span>No employee names have loaded from the connected Google Sheet yet.</span><button type="button" id="roster-refresh-names" class="underline font-semibold">Retry sheet sync</button><button type="button" data-action="tab-employees" class="underline font-semibold">View sync details</button></div>'
           : '';
@@ -2669,16 +2686,6 @@ function formatShortDate(isoDateStr) {
           '</select>' +
           '<button type="submit" ' + (availableNames.length === 0 ? 'disabled' : '') +
           ' class="px-3.5 py-1.5 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-xs sm:text-sm font-medium uppercase shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">ADD</button>' +
-          '<button type="button" data-action="open-edit-roster-position-picker" ' +
-          getNoDataButtonAttrs(rosterActionsLocked) +
-          ' style="background-color: #36211A;" class="' +
-          escapeHtml(getNoDataButtonClass('px-3 py-1.5 rounded-xl text-xs sm:text-sm font-normal uppercase border border-[#f05e1b] transition-colors', rosterActionsLocked)) +
-          '">EDIT</button>' +
-          '<button type="button" data-action="open-remove-roster-picker" ' +
-          getNoDataButtonAttrs(rosterActionsLocked) +
-          ' aria-label="Remove employee from roster" style="background-color: #36211A; border-color: #ff2a2a; color: #ff2a2a;" class="' +
-          escapeHtml(getNoDataButtonClass('px-3 py-1.5 rounded-xl text-xs sm:text-sm font-normal uppercase bright-red-num text-[#ff2a2a] border border-[#ff2a2a] hover:bg-[#ff2a2a]/10 transition-colors', rosterActionsLocked)) +
-          '">REMOVE</button>' +
           '</form>' +
           '</div>' +
           rosterSourceNotice +
@@ -2694,6 +2701,7 @@ function formatShortDate(isoDateStr) {
           '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Hire Date</th>' +
           '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Promotion Date</th>' +
           '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Time Zone</th>' +
+          '<th class="py-3 px-3 font-semibold text-center whitespace-nowrap">Actions</th>' +
           '</tr></thead><tbody id="roster-tbody" class="text-sm">' +
           rosterRowsHtml +
           '</tbody></table></div></div>' +
@@ -3262,7 +3270,6 @@ function formatShortDate(isoDateStr) {
 
       function renderConfirmModal() {
         if (
-          !state.showEditRosterPositionPicker &&
           !state.showRemoveRosterPicker &&
           !state.confirmClearRecords &&
           !state.confirmClearTips &&
@@ -3315,90 +3322,17 @@ function formatShortDate(isoDateStr) {
           );
         }
 
-        if (state.showEditRosterPositionPicker) {
-          var sortedForEdit = getSortedRosterList();
-          var validEditMember = sortedForEdit.find(function (m) {
-            return m.id === state.editRosterPositionMemberId;
-          });
-          if (!validEditMember && sortedForEdit.length > 0) {
-            validEditMember = sortedForEdit[0];
-            state.editRosterPositionMemberId = validEditMember.id;
-            state.editRosterPositionValue = normalizeRosterRole(validEditMember.position);
-          }
-
-          var editEmpOptionsHtml = sortedForEdit
-            .map(function (m) {
-              return (
-                '<option value="' + escapeHtml(m.id) + '"' +
-                (validEditMember && m.id === validEditMember.id ? ' selected' : '') +
-                '>' + escapeHtml(m.name) + '</option>'
-              );
-            })
-            .join('');
-
-          var activePos = normalizeRosterRole(state.editRosterPositionValue);
-          state.editRosterPositionValue = activePos;
-
-          var posOptionsHtml = ROSTER_ROLES
-            .map(function (r) {
-              return (
-                '<option value="' + escapeHtml(r) + '"' +
-                (r === activePos ? ' selected' : '') +
-                '>' + escapeHtml(r) + '</option>'
-              );
-            })
-            .join('');
-
-          return renderModalShell(
-            'edit-roster-position-modal',
-            'edit-roster-position-title',
-            'EDIT EMPLOYEE',
-            '<div class="space-y-3">' +
-              '<div class="space-y-1.5">' +
-              '<label for="edit-roster-position-employee-select" class="block text-xs font-medium uppercase text-slate-400">EMPLOYEE</label>' +
-              '<select id="edit-roster-position-employee-select" class="app-select w-full rounded-xl border border-[#f05e1b] bg-[#36211A] px-3.5 py-2 text-sm">' +
-              editEmpOptionsHtml +
-              '</select>' +
-              '</div>' +
-              '<div class="space-y-1.5">' +
-              '<label for="edit-roster-position-role-select" class="block text-xs font-medium uppercase text-slate-400">POSITION</label>' +
-              '<select id="edit-roster-position-role-select" class="app-select w-full rounded-xl border border-[#f05e1b] bg-[#36211A] px-3.5 py-2 text-sm">' +
-              posOptionsHtml +
-              '</select>' +
-              '</div>' +
-              '</div>',
-            '<button type="button" data-action="confirm-edit-roster-position" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] text-white border border-[#f05e1b] shadow-sm">SAVE</button>'
-          );
-        }
-
         if (state.showRemoveRosterPicker) {
-          var sortedRoster = getSortedRosterList();
-          var selectedRemoveId = state.removeRosterSelectedId;
-          if (!sortedRoster.some(function (m) { return m.id === selectedRemoveId; })) {
-            selectedRemoveId = sortedRoster.length > 0 ? sortedRoster[0].id : '';
-            state.removeRosterSelectedId = selectedRemoveId;
-          }
-
-          var pickerOptionsHtml = sortedRoster
-            .map(function (m) {
-              return (
-                '<option value="' + escapeHtml(m.id) + '"' +
-                (m.id === selectedRemoveId ? ' selected' : '') +
-                '>' + escapeHtml(m.name) + '</option>'
-              );
-            })
-            .join('');
+          var removeMember = getSortedRosterList().find(function (m) {
+            return m.id === state.removeRosterSelectedId;
+          });
+          if (!removeMember) return '';
 
           return renderModalShell(
             'remove-roster-picker-modal',
             'confirm-modal-title',
             'REMOVE EMPLOYEE',
-            '<div class="space-y-1.5">' +
-              '<label for="remove-roster-employee-select" class="block text-xs font-medium uppercase text-slate-400">EMPLOYEE</label>' +
-              '<select id="remove-roster-employee-select" class="app-select w-full rounded-xl border border-slate-700 bg-[#36211A] px-3.5 py-2 text-sm">' +
-              pickerOptionsHtml +
-              '</select>' +
-              '</div>',
+            '<div class="text-sm">Remove <strong>' + escapeHtml(removeMember.name) + '</strong> from the roster?</div>',
             '<button type="button" data-action="confirm-remove-selected-roster-member" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] text-[#ff2a2a] border border-[#ff2a2a] shadow-sm">REMOVE</button>'
           );
         }
@@ -3857,11 +3791,18 @@ function formatShortDate(isoDateStr) {
         bindPaginationInput('employee-summary-page-input', currentSummaryPage, 'empSummaryPage', syncEmployeeSummaryView);
       }
 
+      function bindRosterPositionSelect() {
+        bindSelectChange('roster-inline-position-select', function (e) {
+          saveRosterPositionChange(e.target.value);
+        });
+      }
+
       function syncRosterTableView() {
         replaceElementHtml('roster-header-stats', renderRosterHeaderStatsHtml(state.roster));
         var tbody = document.getElementById('roster-tbody');
         if (tbody) tbody.innerHTML = buildRosterTableHtml();
         bindRosterDateInputs();
+        bindRosterPositionSelect();
         applyMobileTableLabels();
       }
 
@@ -3910,27 +3851,22 @@ function formatShortDate(isoDateStr) {
         render();
       }
 
-      function saveRosterPositionChange() {
-        if (!Array.isArray(state.roster) || state.roster.length === 0) return;
-        var empSelectEl = document.getElementById('edit-roster-position-employee-select');
-        var posSelectEl = document.getElementById('edit-roster-position-role-select');
-        var targetId = empSelectEl ? empSelectEl.value : state.editRosterPositionMemberId;
-        var nextPosition = normalizeRosterRole(
-          posSelectEl ? posSelectEl.value : state.editRosterPositionValue
-        );
-
+      function saveRosterPositionChange(nextValue) {
+        var targetId = state.editRosterPositionMemberId;
         var updatedName = '';
         state.roster = state.roster.map(function (m) {
           if (m.id !== targetId) return m;
           updatedName = m.name;
-          return Object.assign({}, m, { position: nextPosition });
+          var nextPosition = normalizeRosterRole(nextValue);
+          if (nextPosition === normalizeRosterRole(m.position)) return m;
+          return Object.assign({}, m, { position: nextPosition, promotionDate: getTodayIsoDate() });
         });
 
-        resetModalState();
+        state.editRosterPositionMemberId = '';
         if (updatedName) {
           setRosterFeedbackWithTimeout('success', 'Updated ' + updatedName + '.', 2000);
+          persistState();
         }
-        persistState();
         render();
       }
 
@@ -4061,6 +3997,56 @@ function formatShortDate(isoDateStr) {
         });
       }
 
+      function getEmployeeFormNames(headers, rows) {
+        var idx = getEmployeeNameColumnIndex(Array.isArray(headers) ? headers : []);
+        if (idx === -1) return [];
+        return (Array.isArray(rows) ? rows : []).map(function (row) {
+          return String((row && row.cells && row.cells[idx]) || '').replace(/\s+/g, ' ').trim();
+        }).filter(Boolean);
+      }
+
+      // Adds names not seen in Employee Info before. Names already seen are remembered,
+      // so someone removed from the roster is not added back by the next sync.
+      function addNewEmployeesToRoster(previousNames, currentNames) {
+        if (window.habibiRole === 'docl' || currentNames.length === 0) return;
+        var key = function (n) { return String(n || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+
+        // First run: whoever is already there counts as existing, not new.
+        var baseline = state.knownEmployeeNames ||
+          (previousNames.length ? previousNames : currentNames).map(key);
+        var known = {};
+        baseline.forEach(function (n) { known[n] = true; });
+        var onRoster = {};
+        (state.roster || []).forEach(function (m) { onRoster[key(m.name)] = true; });
+
+        var added = [];
+        var todayIso = getTodayIsoDate();
+        currentNames.forEach(function (name) {
+          var k = key(name);
+          if (known[k]) return;
+          known[k] = true;
+          if (onRoster[k]) return;
+          var info = extractEmployeeInfoForName(name);
+          state.roster.unshift({
+            id: 'roster_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            position: 'Employee',
+            name: name,
+            phoneNumber: info.phoneNumber,
+            bankNumber: info.bankNumber,
+            citizenId: info.citizenId,
+            hireDate: info.hireDate || todayIso,
+            promotionDate: todayIso,
+            timeZone: info.timeZone,
+          });
+          added.push(name);
+        });
+
+        state.knownEmployeeNames = Object.keys(known);
+        if (added.length) {
+          setRosterFeedbackWithTimeout('success', 'Added ' + added.join(', ') + '.', 4000);
+        }
+      }
+
       function applyEmployeeFormCsv(csvText, isBackground) {
         var parsed = normalizeEmployeeFormCsv(csvText);
         if (isBackground) {
@@ -4077,8 +4063,10 @@ function formatShortDate(isoDateStr) {
           return;
         }
 
+        var previousNames = getEmployeeFormNames(state.employeeFormHeaders, state.employeeFormRows);
         state.employeeFormHeaders = parsed.headers;
         state.employeeFormRows = parsed.rows;
+        addNewEmployeesToRoster(previousNames, getEmployeeFormNames(parsed.headers, parsed.rows));
         state.employeeFormLastSync = new Date().toLocaleString();
         state.employeeInfoPage = 1;
 
@@ -4421,28 +4409,23 @@ function formatShortDate(isoDateStr) {
           state.mobileNavOpen = false;
           render();
         } else if (action === 'open-edit-roster-position-picker') {
-          if (state.roster.length > 0) {
-            var sortedForEditPos = getSortedRosterList();
-            resetModalState();
-            state.showEditRosterPositionPicker = true;
-            state.editRosterPositionMemberId = sortedForEditPos[0].id;
-            state.editRosterPositionValue = normalizeRosterRole(sortedForEditPos[0].position);
-            render();
-          }
-        } else if (action === 'confirm-edit-roster-position') {
-          saveRosterPositionChange();
+          var wasEditing = state.editRosterPositionMemberId;
+          var clickedId = id;
+          resetModalState();
+          state.editRosterPositionMemberId = wasEditing === clickedId ? '' : clickedId;
+          render();
+          var inlineSelect = document.getElementById('roster-inline-position-select');
+          if (inlineSelect) inlineSelect.focus();
         } else if (action === 'open-remove-roster-picker') {
-          if (state.roster.length > 0) {
-            var sortedForPicker = getSortedRosterList();
+          if (state.roster.some(function (m) { return m.id === id; })) {
             resetModalState();
             state.showRemoveRosterPicker = true;
-            state.removeRosterSelectedId = sortedForPicker[0].id;
+            state.removeRosterSelectedId = id;
             render();
           }
         } else if (action === 'confirm-remove-selected-roster-member') {
           if (!Array.isArray(state.roster) || state.roster.length === 0) return;
-          var selectEl = document.getElementById('remove-roster-employee-select');
-          var chosenId = selectEl ? selectEl.value : state.removeRosterSelectedId;
+          var chosenId = state.removeRosterSelectedId;
           resetModalState();
           if (chosenId) {
             var removedPicked = state.roster.find(function (m) { return m.id === chosenId; });
@@ -4693,35 +4676,8 @@ function formatShortDate(isoDateStr) {
           });
         }
 
-        var editRosterPosEmpSelect = document.getElementById('edit-roster-position-employee-select');
-        var editRosterPosRoleSelect = document.getElementById('edit-roster-position-role-select');
-        if (editRosterPosEmpSelect) {
-          editRosterPosEmpSelect.focus();
-          editRosterPosEmpSelect.addEventListener('change', function (e) {
-            var nextId = e.target.value;
-            state.editRosterPositionMemberId = nextId;
-            var foundEmp = state.roster.find(function (m) { return m.id === nextId; });
-            if (foundEmp) {
-              state.editRosterPositionValue = normalizeRosterRole(foundEmp.position);
-              if (editRosterPosRoleSelect) editRosterPosRoleSelect.value = state.editRosterPositionValue;
-            }
-          });
-        }
-        if (editRosterPosRoleSelect) {
-          editRosterPosRoleSelect.addEventListener('change', function (e) {
-            state.editRosterPositionValue = normalizeRosterRole(e.target.value);
-          });
-        }
-
-        var removeRosterEmployeeSelect = document.getElementById('remove-roster-employee-select');
-        if (removeRosterEmployeeSelect) {
-          removeRosterEmployeeSelect.focus();
-          removeRosterEmployeeSelect.addEventListener('change', function (e) {
-            state.removeRosterSelectedId = e.target.value;
-          });
-        }
-
         bindRosterDateInputs();
+        bindRosterPositionSelect();
 
         bindInput('employee-form-csv-url', function (e) {
           state.employeeFormUrl = e.target.value;
