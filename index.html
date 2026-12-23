@@ -344,6 +344,14 @@
       cursor: pointer;
       background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' fill='none' stroke='%23f05e1b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3'/%3E%3C/svg%3E") center / 10px 16px no-repeat;
     }
+
+    /* Employee Info: push the last column (Time Zone) to the right edge */
+    @media (min-width: 641px) {
+      #employee-info-tbody td:last-child,
+      table:has(#employee-info-tbody) th:last-child {
+        text-align: right;
+      }
+    }
   </style>
 </head>
 <body class="antialiased bg-[#171717] text-slate-100 transition-colors duration-200">
@@ -2317,7 +2325,7 @@ function formatDaysBadge(isoDateStr) {
 function renderDateAndDaysCell(member, fieldName, isoDateStr) {
   var normDate = toIsoDateString(isoDateStr || '');
   var badge = formatDaysBadge(normDate);
-  var daysTextClass = badge.hasDays ? 'text-white' : 'text-white/50';
+  var daysTextClass = 'text-slate-300';
   var displayLabel = normDate ? formatShortDate(normDate) : 'Pick date';
 
   return (
@@ -2326,7 +2334,7 @@ function renderDateAndDaysCell(member, fieldName, isoDateStr) {
         '<button type="button" ' +
           'data-date-trigger ' +
           'aria-expanded="false" ' +
-          'class="text-xs font-normal text-white focus:outline-none focus-visible:underline">' +
+          'class="text-xs font-normal text-slate-300 focus:outline-none focus-visible:underline">' +
           '<span data-date-label>' + escapeHtml(displayLabel) + '</span>' +
         '</button>' +
         '<input type="date" ' +
@@ -2343,7 +2351,7 @@ function renderDateAndDaysCell(member, fieldName, isoDateStr) {
       '</div>' +
       '<div data-date-popover ' +
         'style="background-color: #261611;" ' +
-        'class="hidden fixed z-50 w-60 rounded-xl border border-[#f05e1b]/60 p-2.5 shadow-xl">' +
+        'class="hidden fixed z-50 w-60 uppercase rounded-xl border border-[#f05e1b]/60 p-2.5 shadow-xl">' +
       '</div>' +
     '</div>'
   );
@@ -2353,7 +2361,7 @@ function renderDateAndDaysCell(member, fieldName, isoDateStr) {
   if (window.__customDatePickersBound) return;
   window.__customDatePickersBound = true;
 
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   var WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
   var YEAR_SPAN_BACK = 126;
   var YEAR_SPAN_FORWARD = 74;
@@ -2471,8 +2479,8 @@ function renderDateAndDaysCell(member, fieldName, isoDateStr) {
     html +=
       '</div>' +
       '<div class="mt-2 flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">' +
-        '<button type="button" data-cal-today class="text-[#ff7b3d] hover:underline">Today</button>' +
-        '<button type="button" data-cal-clear class="text-white/60 hover:text-white">Clear</button>' +
+        '<button type="button" data-cal-today class="uppercase text-[#ff7b3d] hover:underline">Today</button>' +
+        '<button type="button" data-cal-clear class="uppercase text-white/60 hover:text-white">Clear</button>' +
       '</div>';
 
     pop.dataset.viewYear = String(viewYear);
@@ -2493,8 +2501,6 @@ function renderDateAndDaysCell(member, fieldName, isoDateStr) {
     if (badgeEl) {
       var badge = formatDaysBadge(newIso);
       badgeEl.textContent = badge.text;
-      badgeEl.classList.toggle('text-white', badge.hasDays);
-      badgeEl.classList.toggle('text-white/50', !badge.hasDays);
     }
     if (pop) pop.classList.add('hidden');
     if (btn) btn.setAttribute('aria-expanded', 'false');
@@ -2608,7 +2614,7 @@ function formatShortDate(isoDateStr) {
   if (parts.length !== 3) return isoDateStr;
   var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   if (isNaN(d.getTime())) return isoDateStr;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
 }
 
       function buildRosterTableHtml() {
