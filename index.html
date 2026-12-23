@@ -2980,8 +2980,7 @@ function formatShortDate(isoDateStr) {
         );
         state.empSummaryPage = empSummaryBuilt.page;
 
-        var empStatsPrefix = state.empSummaryMode === 'monthly' ? 'Monthly' :
-          state.empSummaryMode === 'yearly' ? 'Yearly' : 'Total';
+        var empStatsPrefix = periodPrefix(state.empSummaryMode, data.activeEmpSummaryYear, data.activeEmpSummaryMonth);
         var empSummaryHeaderHtml =
           '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
           '<th class="py-3 px-4 font-semibold">Name</th>' +
@@ -3029,8 +3028,7 @@ function formatShortDate(isoDateStr) {
         var rowsHtml = rows.length === 0
           ? '<tr><td colspan="6" class="py-8 text-center text-slate-400">No sales for this period.</td></tr>'
           : rows.map(function (emp) { return renderEmployeeStatsRowHtml(emp, true); }).join('');
-        var top5StatsPrefix = state.top5Mode === 'monthly' ? 'Monthly' :
-          state.top5Mode === 'yearly' ? 'Yearly' : 'Total';
+        var top5StatsPrefix = periodPrefix(state.top5Mode, data.activeTop5Year, data.activeTop5Month);
 
         return (
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
@@ -3061,6 +3059,17 @@ function formatShortDate(isoDateStr) {
           rowsHtml +
           '</tbody></table></div></div></section>'
         );
+      }
+
+      // Column prefix for the selected period: "DECEMBER 2026", "2023" or "Total".
+      // Include both the full month name and selected year so monthly statistics
+      // are unambiguous in Top Five and Employee Statistics.
+      function periodPrefix(mode, year, month) {
+        if (mode === 'monthly') {
+          return (String(MONTH_NAMES[month - 1] || '').toUpperCase() + ' ' + String(year));
+        }
+        if (mode === 'yearly') return String(year);
+        return 'Total';
       }
 
       function overviewRowLabel(row, isYearly) {
@@ -3604,13 +3613,14 @@ function formatShortDate(isoDateStr) {
       }
 
       function historyYears() {
-        var years = Array.from(new Set(state.records.map(function (r) { return extractYearMonth(r.timestamp).year; }).filter(Boolean)))
-          .sort(function (a, b) { return b - a; });
-        return years.length ? years : [new Date().getFullYear()];
+        var currentYear = new Date().getFullYear();
+        var years = Array.from(new Set(state.records.map(function (r) { return extractYearMonth(r.timestamp).year; }).filter(Boolean)));
+        if (years.indexOf(currentYear) < 0) years.push(currentYear);
+        return years.sort(function (a, b) { return b - a; });
       }
       function historyYear() {
         var years = historyYears();
-        return years.indexOf(state.historyYear) >= 0 ? state.historyYear : years[0];
+        return years.indexOf(state.historyYear) >= 0 ? state.historyYear : new Date().getFullYear();
       }
       function historyMonth() { return state.historyMonth || new Date().getMonth() + 1; }
 
@@ -3649,7 +3659,7 @@ function formatShortDate(isoDateStr) {
         return '<div id="tip-history-results" class="table-outer overflow-hidden" style="background-color:#36211A;border-color:#f05e1b;">' +
           '<div class="table-scroll" style="overflow-x:auto;"><table class="w-full border-collapse text-sm" style="background-color:#36211A;"><thead>' +
           '<tr style="background-color:#170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
-          ['Transaction ID', 'Sale Date', 'Name', 'Tip Amount', 'Action'].map(function (h) { return '<th class="py-3 px-4 font-semibold text-center">' + h + '</th>'; }).join('') +
+          ['Transaction ID', (mode === 'all' ? 'Sale Date' : periodPrefix(mode, year, historyMonth()).toUpperCase() + ' SALE DATE'), 'Name', (mode === 'all' ? 'Tip Amount' : periodPrefix(mode, year, historyMonth()) + ' Tip Amount'), 'Action'].map(function (h) { return '<th class="py-3 px-4 font-semibold text-center">' + escapeHtml(h) + '</th>'; }).join('') +
           '</tr></thead><tbody class="divide-y divide-slate-800/70">' +
           (page.slice.length ? page.slice.map(function (x) {
             return '<tr class="hover:bg-slate-800/40 transition-colors">' + cell + escapeHtml(x.id) + '</td>' +
@@ -4397,6 +4407,11 @@ function formatShortDate(isoDateStr) {
           render();
         } else if (action.indexOf('hist-mode-') === 0) {
           state.historyMode = action.slice(10);
+          if (state.historyMode === 'monthly' || state.historyMode === 'yearly') {
+            var now = new Date();
+            state.historyYear = now.getFullYear();
+            state.historyMonth = now.getMonth() + 1;
+          }
           state.historyPage = 1;
           render();
         } else if (action === 'hist-prev-page' || action === 'hist-next-page') {
