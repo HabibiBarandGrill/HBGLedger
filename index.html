@@ -411,6 +411,29 @@
       function writeLocalState(data) {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {}
       }
+      // View selections belong to this browser. Keep them when shared ledger
+      // data is refreshed from Supabase, which intentionally does not sync
+      // view-only changes such as the Month / Year / All Time switchers.
+      var LOCAL_VIEW_PREFERENCE_KEYS = [
+        'empSummaryMode', 'empSummaryYear', 'empSummaryMonth',
+        'empSummaryLimit', 'empSummaryPage',
+        'top5Mode', 'top5Year', 'top5Month',
+        'recordsFilterMode', 'recordsFilterYear', 'recordsFilterMonth',
+        'recordsTypeFilter', 'recordsLimit', 'recordsPage',
+        'employeeInfoLimit', 'employeeInfoPage'
+      ];
+      function mergeLocalViewPreferences(sharedState) {
+        var merged = Object.assign({}, sharedState || {});
+        var localState = readLocalState();
+        if (localState && typeof localState === 'object') {
+          LOCAL_VIEW_PREFERENCE_KEYS.forEach(function (key) {
+            if (Object.prototype.hasOwnProperty.call(localState, key)) {
+              merged[key] = localState[key];
+            }
+          });
+        }
+        return merged;
+      }
       // Each save carries a revision. A save only succeeds if the cloud still has the one we loaded.
       var cloudRev = null, cloudData = '', stale = false, saveFailed = false, pending = null;
       function stable(v) {
@@ -470,7 +493,9 @@
           var safeResult = await client.rpc('get_docl_ledger_state');
           if (safeResult.error) throw safeResult.error;
           var safeState = safeResult.data;
-          if (safeState && typeof safeState === 'object') writeLocalState(safeState);
+          if (safeState && typeof safeState === 'object') {
+            writeLocalState(mergeLocalViewPreferences(safeState));
+          }
           return;
         }
         var result = await client.from('habibi_ledger_state').select('state').eq('id', 1).maybeSingle();
@@ -478,7 +503,7 @@
         if (result.data && result.data.state && typeof result.data.state === 'object') {
           cloudRev = result.data.state._rev || null;
           cloudData = dataOf(result.data.state);
-          writeLocalState(result.data.state);
+          writeLocalState(mergeLocalViewPreferences(result.data.state));
         } else {
           var local = readLocalState();
           if (local && typeof local === 'object') {
