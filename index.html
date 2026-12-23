@@ -1405,7 +1405,7 @@
             : defaultMonth;
 
           var validModes = ['all', 'monthly', 'yearly'];
-          var validTypes = ['all', 'Deposit', 'Withdraw'];
+          var validTypes = ['all', 'Deposit', 'Withdraw', 'Deliveries'];
 
           return {
             empSummaryMode: validModes.indexOf(parsed.empSummaryMode) !== -1 ? parsed.empSummaryMode : 'all',
@@ -1658,6 +1658,7 @@
             totalTips: 0,
             totalSaleCount: 0,
             deliveriesMade: 0,
+            deliverySaleAmount: 0,
           };
         }
         return map[key];
@@ -1676,6 +1677,7 @@
           var deliverer = ensureEmployeeInMap(map, record.meta.deliveryBy);
           if (deliverer) {
             deliverer.deliveriesMade += 1;
+            if (record.type === 'Deposit') deliverer.deliverySaleAmount += record.amount;
           }
         }
       }
@@ -1814,16 +1816,18 @@
         var activeRecordsFilterYear = availableYears.indexOf(state.recordsFilterYear) !== -1 ? state.recordsFilterYear : fallbackYear;
         var activeRecordsFilterMonth = state.recordsFilterMonth >= 1 && state.recordsFilterMonth <= 12 ? state.recordsFilterMonth : 12;
 
-        var totalsAgg = { deposit: 0, withdraw: 0, tips: 0, docl: 0 };
+        var totalsAgg = { deposit: 0, delivery: 0, withdraw: 0, tips: 0, docl: 0 };
         var monthBuckets = {};
         var yearBuckets = {};
         function addToBucket(map, key, meta, rec, isDep) {
           if (!map[key]) {
-            map[key] = { year: rec.year, month: rec.month, deposit: 0, withdraw: 0, tips: 0, docl: 0 };
+            map[key] = { year: rec.year, month: rec.month, deposit: 0, delivery: 0, withdraw: 0, tips: 0, docl: 0 };
           }
           var b = map[key];
           if (isDep) b.deposit += rec.amount;
           else b.withdraw += rec.amount;
+          // Already part of deposits; tracked separately, never subtracted.
+          if (isDep && meta.deliveryBy) b.delivery += rec.amount;
           b.tips += meta.tipAmount;
           if (meta.hasDoCL) b.docl += rec.amount;
         }
@@ -1848,6 +1852,7 @@
           addToBucket(yearBuckets, String(r.year), r.meta, r, dep);
           if (dep) totalsAgg.deposit += r.amount;
           else totalsAgg.withdraw += r.amount;
+          if (dep && r.meta.deliveryBy) totalsAgg.delivery += r.amount;
           totalsAgg.tips += r.meta.tipAmount;
           if (r.meta.hasDoCL) totalsAgg.docl += r.amount;
 
@@ -1859,7 +1864,10 @@
           }
 
           var matchesType =
-            state.recordsTypeFilter === 'all' || r.type === state.recordsTypeFilter;
+            state.recordsTypeFilter === 'all' ||
+            (state.recordsTypeFilter === 'Deliveries'
+              ? !!r.meta.deliveryBy
+              : r.type === state.recordsTypeFilter);
           if (matchesType && matchesPeriod(state.recordsFilterMode, activeRecordsFilterYear, activeRecordsFilterMonth, r)) {
             periodFilteredRecords.push(r);
           }
@@ -2044,6 +2052,7 @@
           { key: 'all', label: 'ALL' },
           { key: 'Deposit', label: 'DEPOSIT' },
           { key: 'Withdraw', label: 'WITHDRAW' },
+          { key: 'Deliveries', label: 'DELIVERIES' },
         ];
         return renderSegmentedButtons(
           types,
@@ -2154,13 +2163,16 @@
         );
       }
 
-      function renderEmployeeStatsRowHtml(emp) {
+      function renderEmployeeStatsRowHtml(emp, showDeliverySales) {
         return (
           '<tr class="hover:bg-slate-800/40 transition-colors">' +
           '<td class="py-3 px-4 font-semibold">' + escapeHtml(emp.name) + '</td>' +
           '<td class="py-3 px-4 text-center font-normal">' + escapeHtml(formatCurrency(emp.totalSaleAmount)) + '</td>' +
-          '<td class="py-3 px-4 text-center font-normal">' + escapeHtml(formatCurrency(emp.totalTips)) + '</td>' +
           '<td class="py-3 px-4 text-center font-normal">' + emp.totalSaleCount + '</td>' +
+          '<td class="py-3 px-4 text-center font-normal">' + escapeHtml(formatCurrency(emp.totalTips)) + '</td>' +
+          (showDeliverySales === true
+            ? '<td class="py-3 px-4 text-center font-normal">' + escapeHtml(formatCurrency(emp.deliverySaleAmount)) + '</td>'
+            : '') +
           '<td class="py-3 px-4 text-center font-normal">' + emp.deliveriesMade + '</td>' +
           '</tr>'
         );
@@ -2191,9 +2203,9 @@
         var paged = paginateItems(filteredEmployees, limitRaw, pageRaw);
         var rowsHtml = paged.slice.length === 0
           ? (searchTerm
-              ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">No employees match "' + escapeHtml(searchRaw) + '".</td></tr>'
+              ? '<tr><td colspan="6" class="py-8 text-center text-slate-400">No employees match "' + escapeHtml(searchRaw) + '".</td></tr>'
               : '')
-          : paged.slice.map(renderEmployeeStatsRowHtml).join('');
+          : paged.slice.map(function (emp) { return renderEmployeeStatsRowHtml(emp, true); }).join('');
 
         return Object.assign({}, paged, { html: rowsHtml });
       }
@@ -2968,13 +2980,16 @@ function formatShortDate(isoDateStr) {
         );
         state.empSummaryPage = empSummaryBuilt.page;
 
+        var empStatsPrefix = state.empSummaryMode === 'monthly' ? 'Monthly' :
+          state.empSummaryMode === 'yearly' ? 'Yearly' : 'Total';
         var empSummaryHeaderHtml =
           '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
           '<th class="py-3 px-4 font-semibold">Name</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Sale Amount</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Tips</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Sale Count</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Deliveries</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">' + empStatsPrefix + ' Sale Amount</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">' + empStatsPrefix + ' Sale Count</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">' + empStatsPrefix + ' Tips</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">' + empStatsPrefix + ' Delivery Sales</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">' + empStatsPrefix + ' Delivery Count</th>' +
           '</tr>';
 
         return (
@@ -3012,8 +3027,10 @@ function formatShortDate(isoDateStr) {
       function renderTopFiveSection(data) {
         var rows = data.topFiveList;
         var rowsHtml = rows.length === 0
-          ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">No sales for this period.</td></tr>'
-          : rows.map(renderEmployeeStatsRowHtml).join('');
+          ? '<tr><td colspan="6" class="py-8 text-center text-slate-400">No sales for this period.</td></tr>'
+          : rows.map(function (emp) { return renderEmployeeStatsRowHtml(emp, true); }).join('');
+        var top5StatsPrefix = state.top5Mode === 'monthly' ? 'Monthly' :
+          state.top5Mode === 'yearly' ? 'Yearly' : 'Total';
 
         return (
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
@@ -3035,10 +3052,11 @@ function formatShortDate(isoDateStr) {
           '<div class="table-scroll"><table class="dashboard-stats-table w-full text-left border-collapse" style="background-color: #36211A;"><thead>' +
           '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
           '<th class="py-3 px-4 font-semibold">Name</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Sale Amount</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Tips</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Sale Count</th>' +
-          '<th class="py-3 px-4 font-semibold text-center">Total Deliveries</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">' + top5StatsPrefix + ' Sale Amount</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">' + top5StatsPrefix + ' Sale Count</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">' + top5StatsPrefix + ' Tips</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">' + top5StatsPrefix + ' Delivery Sales</th>' +
+          '<th class="py-3 px-4 font-semibold text-center">' + top5StatsPrefix + ' Deliveries</th>' +
           '</tr></thead><tbody id="top-five-tbody" class="divide-y divide-slate-800/70 text-sm" style="background-color: #36211A;">' +
           rowsHtml +
           '</tbody></table></div></div></section>'
@@ -3096,6 +3114,7 @@ function formatShortDate(isoDateStr) {
           '<th class="' + thClass + ' text-right">' + colPrefix + ' Deposits</th>' +
           '<th class="' + thClass + ' text-right">' + colPrefix + ' Withdraws</th>' +
           '<th class="' + thClass + ' text-right">' + colPrefix + ' Tips</th>' +
+          '<th class="' + thClass + ' text-right">' + colPrefix + ' Deliveries</th>' +
           '<th class="' + thClass + ' text-right">' + colPrefix + ' DoCL Fees</th>' +
           '<th class="' + thClass + ' text-right">' + colPrefix + ' Cash Flow</th>' +
           '</tr>';
@@ -3106,6 +3125,7 @@ function formatShortDate(isoDateStr) {
           '<th class="' + thClass + ' text-center">Total Deposits</th>' +
           '<th class="' + thClass + ' text-center">Total Withdraws</th>' +
           '<th class="' + thClass + ' text-center">Total Tips</th>' +
+          '<th class="' + thClass + ' text-center">Total Deliveries</th>' +
           '<th class="' + thClass + ' text-center">Total DoCL Fees</th>' +
           '<th class="' + thClass + ' text-center">Current Balance</th>' +
           '</tr>';
@@ -3115,6 +3135,7 @@ function formatShortDate(isoDateStr) {
           '<td data-label="Total Deposits" class="' + totalCell + ' text-emerald-400">' + escapeHtml(formatCurrency(tot.deposit)) + '</td>' +
           '<td data-label="Total Withdraws" class="' + totalCell + ' bright-red-num">' + escapeHtml(formatCurrency(tot.withdraw)) + '</td>' +
           '<td data-label="Total Tips" class="' + totalCell + ' text-purple-400">' + escapeHtml(formatCurrency(tot.tips)) + '</td>' +
+          '<td data-label="Total Deliveries" class="' + totalCell + ' text-sky-400">' + escapeHtml(formatCurrency(tot.delivery)) + '</td>' +
           '<td data-label="Total DoCL Fees" class="' + totalCell + ' bright-red-num">' + escapeHtml(formatCurrency(tot.docl)) + '</td>' +
           '<td data-label="Current Balance" class="' + totalCell + ' ' + (balance >= 0 ? 'text-emerald-400' : 'bright-red-num') + '">' + escapeHtml(formatCurrency(balance)) + '</td>' +
           '</tr>';
@@ -3138,6 +3159,7 @@ function formatShortDate(isoDateStr) {
                   '<td data-label="' + colPrefix + ' Deposits" class="' + tdClass + ' text-emerald-400">' + escapeHtml(formatCurrency(row.deposit)) + '</td>' +
                   '<td data-label="' + colPrefix + ' Withdraws" class="' + tdClass + ' bright-red-num">' + escapeHtml(formatCurrency(row.withdraw)) + '</td>' +
                   '<td data-label="' + colPrefix + ' Tips" class="' + tdClass + ' text-purple-400">' + escapeHtml(formatCurrency(row.tips)) + '</td>' +
+                  '<td data-label="' + colPrefix + ' Deliveries" class="' + tdClass + ' text-sky-400">' + escapeHtml(formatCurrency(row.delivery)) + '</td>' +
                   '<td data-label="' + colPrefix + ' DoCL Fees" class="' + tdClass + ' bright-red-num">' + escapeHtml(formatCurrency(row.docl)) + '</td>' +
                   '<td data-label="' + colPrefix + ' Cash Flow" class="' + tdClass + ' ' + cfClass + '">' + escapeHtml(formatCurrency(Math.abs(cf))) + '</td>' +
                   '</tr>'
@@ -3146,7 +3168,7 @@ function formatShortDate(isoDateStr) {
               .join('')
           : (ovPage.searching
               ? ''
-              : '<tr><td colspan="6" class="py-6 px-4 text-center text-slate-400">No records yet</td></tr>');
+              : '<tr><td colspan="7" class="py-6 px-4 text-center text-slate-400">No records yet</td></tr>');
 
         var ovModeItems = [
           { value: 'monthly', label: 'MONTHLY' },
@@ -4473,7 +4495,7 @@ function formatShortDate(isoDateStr) {
           state.recordsPage = 1;
           persistState();
           render();
-        } else if (action === 'rec-type-all' || action === 'rec-type-Deposit' || action === 'rec-type-Withdraw') {
+        } else if (action === 'rec-type-all' || action === 'rec-type-Deposit' || action === 'rec-type-Withdraw' || action === 'rec-type-Deliveries') {
           state.recordsTypeFilter = action.replace('rec-type-', '');
           state.recordsPage = 1;
           persistState();
