@@ -1378,7 +1378,7 @@
             employeeFormUrl: typeof parsed.employeeFormUrl === 'string' && parsed.employeeFormUrl.trim()
               ? parsed.employeeFormUrl.trim()
               : DEFAULT_EMPLOYEE_CSV_URL,
-            employeeFormAutoSync: typeof parsed.employeeFormAutoSync === 'boolean' ? parsed.employeeFormAutoSync : true,
+            employeeFormAutoSync: true,
             employeeFormHeaders: Array.isArray(parsed.employeeFormHeaders) ? parsed.employeeFormHeaders : [],
             employeeFormRows: Array.isArray(parsed.employeeFormRows) ? parsed.employeeFormRows : [],
             employeeFormLastSync: typeof parsed.employeeFormLastSync === 'string' ? parsed.employeeFormLastSync : null,
@@ -2731,23 +2731,41 @@ function formatShortDate(isoDateStr) {
           ? headers.slice()
           : EMPLOYEE_INFO_HEADERS.slice();
 
+        // Hide the Timestamp column on screen only; the stored data is unchanged.
+        var shownColumns = visibleHeaders
+          .map(function (_h, idx) { return idx; })
+          .filter(function (idx) {
+            return String(visibleHeaders[idx] || '').toLowerCase().indexOf('timestamp') === -1;
+          });
+        var dateIdx = findEmployeeHeaderIndex(visibleHeaders, ['todays date', 'today s date', 'hire date', 'start date', 'date']);
+
         var searchTerm = String(searchRaw || '').trim().toLowerCase();
 
         var filtered = (Array.isArray(rows) ? rows : []).filter(function (row) {
           var rawCells = row && Array.isArray(row.cells) ? row.cells : [];
           if (!searchTerm) return true;
-          var haystack = row && row.searchText
-            ? row.searchText
-            : rawCells.join(' ').toLowerCase();
+          var haystack = shownColumns.map(function (idx) { return rawCells[idx] || ''; }).join(' ').toLowerCase();
           return haystack.indexOf(searchTerm) !== -1;
         });
+
+        // Earliest date first. Blank or unreadable dates go to the bottom.
+        if (dateIdx !== -1) {
+          var dateKey = function (row) {
+            var cells = row && Array.isArray(row.cells) ? row.cells : [];
+            return toIsoDateString(cells[dateIdx]) || '9999-99-99';
+          };
+          filtered.sort(function (a, b) {
+            return dateKey(a).localeCompare(dateKey(b));
+          });
+        }
 
         var paged = paginateItems(filtered, limitRaw, pageRaw);
 
         var theadHtml =
           '<tr style="background-color: #170D09;" class="border-b border-slate-800 bg-slate-950/50 text-xs uppercase tracking-wider text-slate-400">' +
-          visibleHeaders
-            .map(function (h, idx) {
+          shownColumns
+            .map(function (cIdx, idx) {
+              var h = visibleHeaders[cIdx];
               return (
                 '<th class="py-3 px-4 font-semibold ' +
                 (idx === 0 ? 'whitespace-nowrap' : '') +
@@ -2763,7 +2781,7 @@ function formatShortDate(isoDateStr) {
         if (paged.slice.length === 0) {
           tbodyHtml =
             '<tr><td colspan="' +
-            visibleHeaders.length +
+            shownColumns.length +
             '" class="py-10 text-center text-slate-400">' +
             (searchTerm
               ? 'No Google Form responses match "' + escapeHtml(searchRaw) + '".'
@@ -2775,13 +2793,12 @@ function formatShortDate(isoDateStr) {
           tbodyHtml = paged.slice
             .map(function (row) {
               var rawCells = row && Array.isArray(row.cells) ? row.cells : [];
-              var rowCells = rawCells.slice(0, visibleHeaders.length);
-              var cellsHtml = visibleHeaders
-                .map(function (_h, cIdx) {
-                  var val = rowCells[cIdx] != null ? rowCells[cIdx] : '';
+              var cellsHtml = shownColumns
+                .map(function (cIdx, position) {
+                  var val = rawCells[cIdx] != null ? rawCells[cIdx] : '';
                   return (
                     '<td class="py-3 px-4 text-slate-200 ' +
-                    (cIdx === 0 ? 'font-semibold whitespace-nowrap' : 'font-normal') +
+                    (position === 0 ? 'font-semibold whitespace-nowrap' : 'font-normal') +
                     '">' +
                     escapeHtml(val) +
                     '</td>'
@@ -3195,10 +3212,6 @@ function formatShortDate(isoDateStr) {
             '</span>';
         }
 
-        var lastSyncLabel = state.employeeFormLastSync
-          ? 'Last synced: ' + state.employeeFormLastSync
-          : 'Not synced yet';
-
         var hasFormResponses = Array.isArray(state.employeeFormRows) && state.employeeFormRows.length > 0;
         var clearResponsesLocked = !hasFormResponses;
 
@@ -3207,14 +3220,10 @@ function formatShortDate(isoDateStr) {
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4" style="background-color: #261813; border-color: #f05e1b;">' +
           '<div>' +
           '<h2 class="text-base font-semibold uppercase">EMPLOYEE INFO</h2>' +
-          '<p class="mt-1 text-xs text-slate-400">' +
-          escapeHtml(lastSyncLabel) +
-          '</p>' +
           '</div>' +
           '<form id="employee-form-link-form" class="space-y-3">' +
           '<div class="space-y-1">' +
-          '<label for="employee-form-csv-url" class="block text-xs font-medium uppercase text-slate-400">Published Google Sheets Responses CSV URL</label>' +
-          '<input id="employee-form-csv-url" type="url" value="' +
+          '<input id="employee-form-csv-url" type="url" aria-label="Responses CSV URL" value="' +
           escapeHtml(state.employeeFormUrl) +
           '" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" style="background-color: #36211A; border-color: #f05e1b;" class="app-select w-full rounded-xl border border-[#f05e1b] px-3.5 py-2 text-sm" />' +
           '</div>' +
@@ -3225,12 +3234,6 @@ function formatShortDate(isoDateStr) {
           ' class="px-4 py-2 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-sm font-medium uppercase shadow-sm disabled:opacity-50">' +
           (state.employeeInfoSyncing ? 'SYNCING...' : 'SYNC NOW') +
           '</button>' +
-          '<label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-300 cursor-pointer select-none">' +
-          '<input id="employee-form-autosync-toggle" type="checkbox" ' +
-          (state.employeeFormAutoSync ? 'checked' : '') +
-          ' class="rounded border-slate-700" />' +
-          '<span>Auto-Sync every 60s</span>' +
-          '</label>' +
           '</div>' +
           statusHtml +
           '</div>' +
@@ -4700,14 +4703,6 @@ function formatShortDate(isoDateStr) {
           persistState();
           configureAutoSyncTimer();
         });
-        var empAutoSyncCheckbox = document.getElementById('employee-form-autosync-toggle');
-        if (empAutoSyncCheckbox) {
-          empAutoSyncCheckbox.addEventListener('change', function (e) {
-            state.employeeFormAutoSync = Boolean(e.target.checked);
-            persistState();
-            configureAutoSyncTimer();
-          });
-        }
         var empFormLinkForm = document.getElementById('employee-form-link-form');
         if (empFormLinkForm) {
           empFormLinkForm.addEventListener('submit', function (e) {
