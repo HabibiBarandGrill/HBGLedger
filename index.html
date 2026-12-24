@@ -137,6 +137,31 @@
     .app-select {
       transition: border-color 0.2s ease;
     }
+    /* Equal columns: the date stepper is always as wide as the mode tabs. */
+    .mode-switcher { --tabs-width: 208px; display: inline-grid; grid-auto-flow: column; grid-template-columns: var(--tabs-width); grid-auto-columns: max-content; gap: 8px; }
+    .period-stepper { width: 208px; }
+    .period-stepper.is-year { width: 120px; justify-self: start; }
+    .limit-select { height: 34px; }
+    .period-menu.is-year { width: 120px; }
+    .period-menu.is-year .period-menu-grid { grid-template-columns: repeat(2, 1fr); }
+    .mode-switcher > .period-switcher { justify-content: center; flex-wrap: nowrap; }
+    .period-stepper { display: flex; align-items: center; justify-content: space-between; padding: 4px; border: 1px solid #f05e1b; border-radius: 12px; background: #36211A; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .period-stepper button { width: 32px; align-self: stretch; border-radius: 8px; font-size: 18px; line-height: 1; color: #ff7b3d; }
+    .period-stepper button:hover:not(:disabled) { background: #462b22; }
+    .period-stepper button:disabled { opacity: 0.3; cursor: default; }
+    .period-stepper, .period-menu { text-transform: uppercase; }
+    .period-stepper .period-label { width: auto; flex: 1; font-size: 12px; font-weight: 600; color: #fff; text-transform: uppercase; }
+    .period-menu { position: absolute; z-index: 60; width: 232px; padding: 8px; border: 1px solid #f05e1b; border-radius: 12px; background: #261813; color: #fff; font-size: 12px; font-weight: 600; box-shadow: 0 16px 32px rgba(0, 0, 0, 0.5); }
+    .period-menu-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .period-menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    .period-menu button { padding: 8px 4px; border-radius: 8px; text-transform: uppercase; }
+    .period-menu button:hover:not(:disabled) { background: #462b22; }
+    .period-menu button[aria-pressed="true"] { background: #f05e1b; color: #170D09; }
+    .period-menu button:disabled { opacity: 0.3; cursor: default; }
+    .period-menu-head button { width: 36px; font-size: 18px; color: #ff7b3d; }
+    @media (max-width: 640px) {
+      .mode-switcher { grid-auto-flow: row; }
+    }
     .app-select:focus {
       border-color: #f05e1b;
       outline: none;
@@ -322,6 +347,9 @@
         padding: 4px 10px;
         border-radius: 8px;
         text-transform: uppercase;
+      }
+      .table-scroll tbody td [data-date-picker-root] > div:first-child {
+        align-items: flex-end;
       }
     }
 
@@ -2045,19 +2073,41 @@
             '</select>';
         }
 
-        // In Month view the two dropdowns are joined, sharing the middle border.
+        // Month and Year views use one stepper. The selects stay hidden so the
+        // existing change handlers keep working.
         var periodHtml = '';
-        if (currentMode === 'monthly' && monthSelectId && yearSelectId) {
-          periodHtml = '<div class="inline-flex items-stretch">' +
-            periodSelect(monthSelectId, monthOpts, 'rounded-l-lg') +
-            periodSelect(yearSelectId, yearOpts, 'rounded-r-lg -ml-px') +
+        var isMonth = currentMode === 'monthly' && monthSelectId && yearSelectId;
+        if (isMonth || (currentMode === 'yearly' && yearSelectId)) {
+          var minYear = Math.min.apply(null, years.map(Number));
+          var maxYear = Math.max.apply(null, years.map(Number));
+          var atStart = selectedYear <= minYear && (!isMonth || selectedMonth <= 1);
+          var atEnd = selectedYear >= maxYear && (!isMonth || selectedMonth >= 12);
+          var name = isMonth ? String(months[selectedMonth - 1]) : '';
+          var label = (isMonth ? name.charAt(0).toUpperCase() + name.slice(1).toLowerCase() + ' ' : '') + selectedYear;
+          var unit = isMonth ? 'month' : 'year';
+
+          var stepButton = function (step, disabled, arrow, word) {
+            return '<button type="button" data-period-step="' + step + '"' +
+              ' data-year-id="' + escapeHtml(yearSelectId) + '"' +
+              (isMonth ? ' data-month-id="' + escapeHtml(monthSelectId) + '"' : '') +
+              ' aria-label="' + word + ' ' + unit + '"' +
+              (disabled ? ' disabled' : '') + '>' + arrow + '</button>';
+          };
+
+          periodHtml = '<div class="period-stepper' + (isMonth ? '' : ' is-year') + '">' +
+            stepButton(-1, atStart, '&lsaquo;', 'Previous') +
+            '<button type="button" class="period-label" data-period-open aria-haspopup="dialog" aria-label="Choose ' + unit + ', ' + escapeHtml(label) + '"' +
+              ' data-year-id="' + escapeHtml(yearSelectId) + '"' +
+              (isMonth ? ' data-month-id="' + escapeHtml(monthSelectId) + '"' : '') +
+              '>' + escapeHtml(label) + ' &#9662;</button>' +
+            stepButton(1, atEnd, '&rsaquo;', 'Next') +
+            (isMonth ? '<select id="' + escapeHtml(monthSelectId) + '" hidden>' + monthOpts + '</select>' : '') +
+            '<select id="' + escapeHtml(yearSelectId) + '" hidden>' + yearOpts + '</select>' +
             '</div>';
-        } else if (currentMode === 'yearly' && yearSelectId) {
-          periodHtml = periodSelect(yearSelectId, yearOpts, 'rounded-lg');
         }
 
         return (
-          '<div class="flex flex-wrap items-center gap-2">' +
+          '<div class="mode-switcher">' +
           renderSegmentedButtons(
             modes,
             function (m) { return currentMode === m.key; },
@@ -2112,7 +2162,7 @@
           escapeHtml(id) +
           '" aria-label="' +
           escapeHtml(ariaLabel) +
-          '" style="background-color: #36211A;" class="app-select rounded-lg border border-[#f05e1b] bg-slate-950 px-2.5 py-1.5 text-xs font-medium">' +
+          '" style="background-color: #36211A;" class="app-select limit-select rounded-xl border border-[#f05e1b] bg-slate-950 px-2.5 py-1.5 text-xs font-medium">' +
           optionsHtml +
           '</select>'
         );
@@ -3210,14 +3260,14 @@ function formatShortDate(isoDateStr) {
         ];
         var ovControlsHtml =
           '<div class="flex flex-wrap items-center gap-3">' +
+          '<input id="overview-search-input" type="search" value="' + escapeHtml(state.overviewSearch || '') +
+          '" placeholder="Search" style="background-color: #36211A;" class="w-48 sm:w-56 rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
           renderSegmentedButtons(
             ovModeItems,
             function (item) { return item.value === ovPage.mode; },
             function (item) { return 'data-action="ov-mode-' + item.value + '"'; },
             '#36211A'
           ) +
-          '<input id="overview-search-input" type="search" value="' + escapeHtml(state.overviewSearch || '') +
-          '" placeholder="Search" style="background-color: #36211A;" class="w-48 sm:w-56 rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-xs sm:text-sm" />' +
           (isYearlyView
             ? ''
             : renderLimitSelect('overview-limit-select', ovPage.limit, 'Rows per page', OVERVIEW_LIMIT_CHOICES)) +
@@ -3695,6 +3745,120 @@ function formatShortDate(isoDateStr) {
           renderPaginationControls({ containerId: 'tip-history-pagination', statusId: 'tip-history-page-status', inputId: 'tip-history-page-input', page: page.page, totalPages: page.totalPages, prevAction: 'hist-prev-page', nextAction: 'hist-next-page', countLabel: '', bgColor: '#170D09', controlStyle: { bgColor: '#36211A', borderColor: '#f05e1b' } }) +
           '</div>';
       }
+
+      // Apply a month/year choice through the hidden selects.
+      function choosePeriod(yearId, monthId, year, month) {
+        // Look each select up again: a change re-renders the page.
+        function choose(id, value) {
+          var el = document.getElementById(id);
+          if (!el || Number(el.value) === value) return;
+          el.value = String(value);
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        choose(yearId, year);
+        if (monthId) choose(monthId, month);
+      }
+
+      var periodMenu = null;
+
+      function closePeriodMenu() {
+        if (periodMenu) periodMenu.remove();
+        periodMenu = null;
+      }
+
+      function openPeriodMenu(trigger) {
+        var yearId = trigger.getAttribute('data-year-id');
+        var monthId = trigger.getAttribute('data-month-id');
+        var currentYr = Number(document.getElementById(yearId).value);
+        var currentMo = monthId ? Number(document.getElementById(monthId).value) : 0;
+        var years = Array.prototype.map.call(document.getElementById(yearId).options, function (o) { return Number(o.value); })
+          .sort(function (x, y) { return x - y; });
+        var shownYear = currentYr;
+
+        var menu = document.createElement('div');
+        menu.className = 'period-menu' + (monthId ? '' : ' is-year');
+        menu.setAttribute('role', 'dialog');
+        menu.setAttribute('aria-label', monthId ? 'Choose month' : 'Choose year');
+
+        function button(attr, value, text, pressed, disabled, label) {
+          return '<button type="button" ' + attr + '="' + value + '"' +
+            (pressed === null ? '' : ' aria-pressed="' + pressed + '"') +
+            (label ? ' aria-label="' + label + '"' : '') +
+            (disabled ? ' disabled' : '') + '>' + text + '</button>';
+        }
+
+        function draw() {
+          var i = years.indexOf(shownYear);
+          menu.innerHTML = monthId
+            ? '<div class="period-menu-head">' +
+                button('data-go', -1, '&lsaquo;', null, i <= 0, 'Previous year') +
+                '<span>' + shownYear + '</span>' +
+                button('data-go', 1, '&rsaquo;', null, i >= years.length - 1, 'Next year') +
+              '</div><div class="period-menu-grid">' +
+                MONTH_NAMES.map(function (name, idx) {
+                  return button('data-pick', idx + 1, escapeHtml(String(name).slice(0, 3)), shownYear === currentYr && idx + 1 === currentMo, false);
+                }).join('') +
+              '</div>'
+            : '<div class="period-menu-grid">' +
+                years.map(function (yr) { return button('data-pick', yr, yr, yr === currentYr, false); }).join('') +
+              '</div>';
+        }
+
+        menu.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var btn = e.target.closest('button');
+          if (!btn) return;
+          if (btn.hasAttribute('data-go')) {
+            shownYear = years[years.indexOf(shownYear) + Number(btn.getAttribute('data-go'))];
+            draw();
+            return;
+          }
+          var value = Number(btn.getAttribute('data-pick'));
+          closePeriodMenu();
+          choosePeriod(yearId, monthId, monthId ? shownYear : value, value);
+        });
+
+        draw();
+        document.body.appendChild(menu);
+        var box = trigger.closest('.period-stepper').getBoundingClientRect();
+        var left = box.left + window.scrollX + (box.width - menu.offsetWidth) / 2;
+        var maxLeft = window.scrollX + document.documentElement.clientWidth - menu.offsetWidth - 8;
+        menu.style.left = Math.max(8, Math.min(left, maxLeft)) + 'px';
+        menu.style.top = (box.bottom + window.scrollY + 6) + 'px';
+        periodMenu = menu;
+      }
+
+      // Capture phase, so other click handlers can't swallow these.
+      document.addEventListener('click', function (e) {
+        if (periodMenu && periodMenu.contains(e.target)) return;
+        var opener = e.target.closest('[data-period-open]');
+        var wasOpen = !!periodMenu;
+        closePeriodMenu();
+        if (opener) {
+          if (!wasOpen) openPeriodMenu(opener);
+          return;
+        }
+        var btn = e.target.closest('[data-period-step]');
+        if (!btn) return;
+        var step = Number(btn.getAttribute('data-period-step'));
+        var yearId = btn.getAttribute('data-year-id');
+        var monthId = btn.getAttribute('data-month-id');
+        var year = Number(document.getElementById(yearId).value);
+        var month = 0;
+        if (monthId) {
+          month = Number(document.getElementById(monthId).value) + step;
+          if (month < 1) { month = 12; year -= 1; }
+          if (month > 12) { month = 1; year += 1; }
+        } else {
+          year += step;
+        }
+        choosePeriod(yearId, monthId, year, month);
+      }, true);
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closePeriodMenu();
+      });
+      window.addEventListener('resize', closePeriodMenu);
 
       document.addEventListener('input', function (e) {
         if (e.target.id !== 'tip-history-search') return;
