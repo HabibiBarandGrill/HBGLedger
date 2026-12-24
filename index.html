@@ -3727,7 +3727,7 @@ function formatShortDate(isoDateStr) {
           bodyContent = renderTipsView(data);
         }
 
-        var visibleTabs = NAV_TABS.filter(function (tab) { return !(window.habibiRole === 'docl' && (tab.key === 'employees' || tab.key === 'history')); });
+        var visibleTabs = NAV_TABS.filter(function (tab) { return !(window.habibiRole === 'docl' && tab.key === 'employees'); });
         if (window.habibiRole === 'docl' && state.activeTab === 'employees') state.activeTab = 'dashboard';
         var navHtml = visibleTabs.map(function (tab) {
           var isActive = state.activeTab === tab.key;
@@ -3785,18 +3785,24 @@ function formatShortDate(isoDateStr) {
           '</div>';
 
         if (window.habibiRole === 'docl') {
-          // DoCL can navigate and read, but cannot activate any application action.
-          // All interactive form controls are disabled; navigation remains available.
+          // DoCL is read-only for ledger data, but may use navigation and
+          // display-only filters (period switches, search, and page-size controls).
           var readOnlyButtons = document.querySelectorAll('#app button');
           readOnlyButtons.forEach(function (button) {
             var action = button.getAttribute('data-action') || '';
-            if (action.indexOf('tab-') === 0 || action === 'toggle-mobile-menu' || button.id === 'mobile-signout') return;
+            var isViewFilter = /^(emp-mode-|top5-mode-|rec-mode-|ov-mode-|hist-mode-)/.test(action);
+            if (action.indexOf('tab-') === 0 || action === 'toggle-mobile-menu' ||
+                button.id === 'mobile-signout' || isViewFilter) return;
             button.disabled = true;
             button.setAttribute('aria-disabled', 'true');
             button.style.opacity = '0.55';
             button.style.cursor = 'not-allowed';
           });
           document.querySelectorAll('#app input, #app select, #app textarea').forEach(function (control) {
+            var id = control.id || '';
+            var isViewFilter = /^(.*-(year|month)-select|.*-limit-select|.*-search-input|.*-page-input)$/.test(id) ||
+              control.type === 'search';
+            if (isViewFilter) return;
             control.disabled = true;
             control.setAttribute('aria-disabled', 'true');
           });
@@ -4646,7 +4652,10 @@ function formatShortDate(isoDateStr) {
           }
           var actionEl = e.target.closest('[data-action]');
           if (actionEl) {
-            if (window.habibiRole === 'docl' && !/^tab-|^toggle-mobile-menu$/.test(actionEl.getAttribute('data-action') || '')) {
+            var clickedAction = actionEl.getAttribute('data-action') || '';
+            var isDoclViewFilter = /^(emp-mode-|top5-mode-|rec-mode-|ov-mode-|hist-mode-)/.test(clickedAction);
+            if (window.habibiRole === 'docl' &&
+                !/^tab-|^toggle-mobile-menu$/.test(clickedAction) && !isDoclViewFilter) {
               e.preventDefault();
               e.stopPropagation();
               return;
