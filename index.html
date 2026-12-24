@@ -3885,7 +3885,7 @@ function formatShortDate(isoDateStr) {
         var bodyContent = '';
         if (state.activeTab === 'dashboard') {
           bodyContent = renderDashboardView(data);
-        } else if (state.activeTab === 'history' && window.habibiRole !== 'docl') {
+        } else if (state.activeTab === 'history') {
           bodyContent = '<div class="space-y-8">' + renderTipsCard(data) + renderTipHistoryView() + '</div>';
         } else if (state.activeTab === 'roster') {
           bodyContent = renderRosterView();
@@ -3958,9 +3958,11 @@ function formatShortDate(isoDateStr) {
           var readOnlyButtons = document.querySelectorAll('#app button');
           readOnlyButtons.forEach(function (button) {
             var action = button.getAttribute('data-action') || '';
-            var isViewFilter = /^(emp-mode-|top5-mode-|rec-mode-|ov-mode-|hist-mode-)/.test(action);
+            var isViewFilter = /^(emp-mode-|top5-mode-|rec-mode-|rec-type-|ov-mode-|hist-mode-)/.test(action);
+            var isPeriodControl = button.hasAttribute('data-period-step') || button.hasAttribute('data-period-open');
+            var isPagination = /^(.*-(prev|next)-page)$/.test(action);
             if (action.indexOf('tab-') === 0 || action === 'toggle-mobile-menu' ||
-                button.id === 'mobile-signout' || isViewFilter) return;
+                button.id === 'mobile-signout' || isViewFilter || isPeriodControl || isPagination) return;
             button.disabled = true;
             button.setAttribute('aria-disabled', 'true');
             button.style.opacity = '0.55';
@@ -3969,7 +3971,7 @@ function formatShortDate(isoDateStr) {
           document.querySelectorAll('#app input, #app select, #app textarea').forEach(function (control) {
             var id = control.id || '';
             var isViewFilter = /^(.*-(year|month)-select|.*-limit-select|.*-search-input|.*-page-input)$/.test(id) ||
-              control.type === 'search';
+              id === 'tip-history-limit' || control.type === 'search';
             if (isViewFilter) return;
             control.disabled = true;
             control.setAttribute('aria-disabled', 'true');
@@ -4821,9 +4823,11 @@ function formatShortDate(isoDateStr) {
           var actionEl = e.target.closest('[data-action]');
           if (actionEl) {
             var clickedAction = actionEl.getAttribute('data-action') || '';
-            var isDoclViewFilter = /^(emp-mode-|top5-mode-|rec-mode-|ov-mode-|hist-mode-)/.test(clickedAction);
+            var isDoclViewFilter = /^(emp-mode-|top5-mode-|rec-mode-|rec-type-|ov-mode-|hist-mode-)/.test(clickedAction);
+            var isDoclPeriodControl = !!actionEl.hasAttribute('data-period-step') || !!actionEl.hasAttribute('data-period-open');
+            var isDoclPagination = /^(.*-(prev|next)-page)$/.test(clickedAction);
             if (window.habibiRole === 'docl' &&
-                !/^tab-|^toggle-mobile-menu$/.test(clickedAction) && !isDoclViewFilter) {
+                !/^tab-|^toggle-mobile-menu$/.test(clickedAction) && !isDoclViewFilter && !isDoclPeriodControl && !isDoclPagination) {
               e.preventDefault();
               e.stopPropagation();
               return;
