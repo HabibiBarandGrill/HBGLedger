@@ -395,6 +395,21 @@
         text-align: right;
       }
     }
+    /* Keep the login boxes dark when the browser autofills them */
+    #habibi-username:-webkit-autofill,
+    #habibi-password:-webkit-autofill {
+      -webkit-box-shadow: 0 0 0 1000px #36211a inset !important;
+      box-shadow: 0 0 0 1000px #36211a inset !important;
+      -webkit-text-fill-color: #ffffff !important;
+      caret-color: #ffffff;
+    }
+    #habibi-username:autofill,
+    #habibi-password:autofill {
+      -webkit-box-shadow: 0 0 0 1000px #36211a inset !important;
+      box-shadow: 0 0 0 1000px #36211a inset !important;
+      -webkit-text-fill-color: #ffffff !important;
+      caret-color: #ffffff;
+    }
   </style>
 </head>
 <body class="antialiased bg-[#171717] text-slate-100 transition-colors duration-200">
@@ -3649,7 +3664,6 @@ function formatShortDate(isoDateStr) {
         var ledger = data.tipsLedger;
         var totalOwedTips = data.totalOwedTips;
         var processAllLocked = totalOwedTips <= 0;
-
         var tipsRowsHtml = ledger.length === 0
           ? ''
           : ledger
@@ -3689,7 +3703,12 @@ function formatShortDate(isoDateStr) {
           '<th class="py-3 px-5 font-semibold text-center">Action</th>' +
           '</tr></thead><tbody id="tips-ledger-tbody" class="divide-y divide-slate-800/70 text-sm">' +
           tipsRowsHtml +
-          '</tbody></table></div></div></section>'
+          '</tbody></table></div>' +
+          (ledger.length === 0
+            ? ''
+            : '<div id="tips-total-footer" class="px-5 py-3 text-center text-sm uppercase" style="background-color:#170D09;border-top:1px solid #1e293b;">TOTAL TIPS: <span class="text-white">' +
+              escapeHtml(formatCurrency(totalOwedTips)) + '</span></div>') +
+          '</div></section>'
         );
       }
 
