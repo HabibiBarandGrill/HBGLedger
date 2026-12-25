@@ -149,7 +149,7 @@
     }
     .mode-switcher button, .period-menu button { -webkit-tap-highlight-color: transparent; }
     .limit-select { height: 34px; }
-    .limit-select, .limit-select option, input[id$="-page-input"] { color: #94a3b8 !important; }
+    .limit-select, .limit-select option, #roster-add-form select, #roster-add-form option, input[id$="-page-input"] { color: #94a3b8 !important; }
     /* Roster: the selects and ADD button match the NA/EU/AU box height. */
     #roster-header-stats { min-height: 34px; }
     #roster-add-form select,
@@ -187,6 +187,9 @@
     body { background: #171717; color: #f1f5f9; }
     header { background: #170D09; }
     table { background: #261813; width: 100%; border-collapse: collapse; }
+    /* Keep all content inside tables at normal weight, including headers and nested elements. */
+    table, table * { font-weight: 400 !important; }
+    table td::before, table th::before, table td::after, table th::after { font-weight: 400 !important; }
     table.dashboard-stats-table { background: #36211A; }
     th, td { padding: 10px 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
     th { text-align: left; font-size: 12px; opacity: 0.75; }
@@ -2852,7 +2855,7 @@ function formatShortDate(isoDateStr) {
           roleOptionsHtml +
           '</select>' +
           '<button type="submit" ' + (availableNames.length === 0 ? 'disabled' : '') +
-          ' class="px-3.5 py-1.5 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-xs sm:text-sm font-medium uppercase shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">ADD</button>' +
+          ' class="px-3.5 py-1.5 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-xs sm:text-sm font-normal uppercase shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">ADD</button>' +
           '</form>' +
           '</div>' +
           feedbackHtml +
@@ -3129,7 +3132,7 @@ function formatShortDate(isoDateStr) {
       function renderTopFiveSection(data) {
         var rows = data.topFiveList;
         var rowsHtml = rows.length === 0
-          ? '<tr><td colspan="6" class="py-8 text-center text-slate-400">No sales for this period.</td></tr>'
+          ? '<tr><td colspan="6" class="py-8 text-center text-slate-400"></td></tr>'
           : rows.map(function (emp) { return renderEmployeeStatsRowHtml(emp, true); }).join('');
         var top5StatsPrefix = periodPrefix(state.top5Mode, data.activeTop5Year, data.activeTop5Month);
 
@@ -3592,8 +3595,8 @@ function formatShortDate(isoDateStr) {
           '</textarea>' +
           '<div class="flex flex-wrap items-center justify-between gap-3">' +
           '<div class="flex flex-wrap items-center gap-2">' +
-          '<button type="submit" class="px-4 py-2 rounded-xl bg-[#36211A] text-white border border-[#f05e1b] text-sm font-medium uppercase shadow-sm">IMPORT CSV</button>' +
-          '<button type="button" data-action="open-add-tx" class="px-4 py-2 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-sm font-medium uppercase shadow-sm">ADD TRANSACTION</button>' +
+          '<button type="submit" class="px-4 py-2 rounded-xl bg-[#36211A] text-white border border-[#f05e1b] text-sm font-normal uppercase shadow-sm">IMPORT CSV</button>' +
+          '<button type="button" data-action="open-add-tx" class="px-4 py-2 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-sm font-normal uppercase shadow-sm">ADD TRANSACTION</button>' +
           '</div>' +
           '<div class="flex flex-wrap items-center gap-2">' +
           manualFeedbackHtml +
