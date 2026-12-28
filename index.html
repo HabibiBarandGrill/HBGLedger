@@ -3236,7 +3236,7 @@ function formatShortDate(isoDateStr) {
                   '<td data-label="' + colPrefix + ' Tips" class="' + tdClass + ' text-purple-400">' + escapeHtml(formatCurrency(row.tips)) + '</td>' +
                   '<td data-label="' + colPrefix + ' Deliveries" class="' + tdClass + ' text-sky-400">' + escapeHtml(formatCurrency(row.delivery)) + '</td>' +
                   '<td data-label="' + colPrefix + ' DoCL Fees" class="' + tdClass + ' bright-red-num">' + escapeHtml(formatCurrency(row.docl)) + '</td>' +
-                  '<td data-label="' + colPrefix + ' Cash Flow" class="' + tdClass + ' ' + cfClass + '">' + escapeHtml(formatCurrency(cf)) + '</td>' +
+                  '<td data-label="' + colPrefix + ' Cash Flow" class="' + tdClass + ' ' + cfClass + '">' + escapeHtml(formatCurrency(Math.abs(cf))) + '</td>' +
                   '</tr>'
                 );
               })
