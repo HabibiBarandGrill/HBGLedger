@@ -178,7 +178,7 @@
     table.dashboard-stats-table { background: #36211A; }
     th, td { padding: 10px 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
     th { text-align: left; font-size: 12px; opacity: 0.75; }
-    tbody#roster-tbody td { border-bottom: none; }
+    tbody#roster-tbody td { border-bottom: none; color: #cbd5e1; }
     .roster-actions { display: flex; justify-content: center; gap: 8px; padding: 0 8px; }
     @media (max-width: 640px) {
       .roster-actions { justify-content: flex-end; padding: 0; }
@@ -394,6 +394,9 @@
       -webkit-text-fill-color: #ffffff !important;
       caret-color: #ffffff;
     }
+    /* All table body text is 14px; headers keep their own size. */
+    table tbody td,
+    table tbody td *:not([data-date-popover], [data-date-popover] *) { font-size: 14px !important; }
   </style>
 </head>
 <body class="antialiased bg-[#171717] text-slate-100 transition-colors duration-200">
@@ -2225,7 +2228,7 @@ employeeFormUrl: DEFAULT_EMPLOYEE_CSV_URL,
           escapeHtml(config.prevAction) +
           '" ' +
           (prevDisabled ? 'disabled' : '') +
-          ' style="background-color: #36211A;border-color: #f05e1b;"' +
+          ' style="background-color: #36211A;border-color: #f05e1b;color: #94a3b8;"' +
           ' aria-label="Previous page" class="' +
           'px-2.5 py-1.5 rounded-lg text-xs font-medium border hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors' +
           '">←</button>' +
@@ -2248,7 +2251,7 @@ employeeFormUrl: DEFAULT_EMPLOYEE_CSV_URL,
           escapeHtml(config.nextAction) +
           '" ' +
           (nextDisabled ? 'disabled' : '') +
-          ' style="background-color: #36211A;border-color: #f05e1b;"' +
+          ' style="background-color: #36211A;border-color: #f05e1b;color: #94a3b8;"' +
           ' aria-label="Next page" class="' +
           'px-2.5 py-1.5 rounded-lg text-xs font-medium border hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors' +
           '">→</button>' +
@@ -2923,7 +2926,7 @@ function formatShortDate(isoDateStr) {
                 .map(function (cIdx, position) {
                   var val = rawCells[cIdx] != null ? rawCells[cIdx] : '';
                   return (
-                    '<td class="py-3 px-4 text-slate-200 ' +
+                    '<td class="py-3 px-4 text-xs text-slate-300 ' +
                     (position === 0 ? 'font-semibold whitespace-nowrap' : 'font-normal') +
                     '">' +
                     escapeHtml(val) +
@@ -2997,19 +3000,19 @@ function formatShortDate(isoDateStr) {
 
               return (
                 '<tr class="hover:bg-slate-800/40 transition-colors">' +
-                '<td class="py-3 px-4 text-xs whitespace-nowrap">' + escapeHtml(rec.id) + '</td>' +
+                '<td class="py-3 px-4 text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(rec.id) + '</td>' +
                 '<td class="py-3 px-4 text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(rec.timestamp) + '</td>' +
                 '<td class="py-3 px-4 whitespace-nowrap"><span class="inline-flex items-center uppercase px-2.5 py-0.5 rounded-full text-xs ' +
                 badgeClass +
                 '">' +
                 escapeHtml(displayType) +
                 '</span></td>' +
-                '<td class="py-3 px-4 text-right whitespace-nowrap">' + amountCell + '</td>' +
-                '<td class="py-3 px-4 max-w-md"><div class="text-slate-200">' +
+                '<td class="py-3 px-4 text-xs text-right whitespace-nowrap">' + amountCell + '</td>' +
+                '<td class="py-3 px-4 max-w-md"><div class="text-xs text-slate-300">' +
                 escapeHtml(rec.description) +
                 '</div>' +
                 '</td>' +
-                '<td class="py-3 px-4 text-right whitespace-nowrap">' + escapeHtml(formatCurrency(rec.newBalance)) + '</td>' +
+                '<td class="py-3 px-4 text-xs text-slate-300 text-right whitespace-nowrap">' + escapeHtml(formatCurrency(rec.newBalance)) + '</td>' +
                 '</tr>'
               );
             })
@@ -3081,7 +3084,7 @@ function formatShortDate(isoDateStr) {
           '<div class="table-outer overflow-hidden">' +
           '<div class="table-scroll"><table class="dashboard-stats-table w-full text-left border-collapse" style="background-color: #36211A;"><thead>' +
           empSummaryHeaderHtml +
-          '</thead><tbody id="employee-summary-tbody" class="divide-y divide-slate-800/70 text-sm" style="background-color: #36211A;">' +
+          '</thead><tbody id="employee-summary-tbody" class="divide-y divide-slate-800/70 text-xs text-slate-300" style="background-color: #36211A;">' +
           empSummaryBuilt.html +
           '</tbody></table></div>' +
           renderEmployeeSummaryPaginationHtml(empSummaryBuilt) +
@@ -3121,7 +3124,7 @@ function formatShortDate(isoDateStr) {
           '<th class="py-3 px-4 text-center">' + top5StatsPrefix + ' Tips</th>' +
           '<th class="py-3 px-4 text-center">' + top5StatsPrefix + ' Delivery Sales</th>' +
           '<th class="py-3 px-4 text-center">' + top5StatsPrefix + ' Delivery Count</th>' +
-          '</tr></thead><tbody id="top-five-tbody" class="divide-y divide-slate-800/70 text-sm" style="background-color: #36211A;">' +
+          '</tr></thead><tbody id="top-five-tbody" class="divide-y divide-slate-800/70 text-xs text-slate-300" style="background-color: #36211A;">' +
           rowsHtml +
           '</tbody></table></div></div></section>'
         );
@@ -3181,7 +3184,7 @@ function formatShortDate(isoDateStr) {
         var periodHeader = isYearlyView ? 'Year' : 'Month';
         var colPrefix = isYearlyView ? 'Yearly' : 'Monthly';
         var thClass = 'py-3 px-4';
-        var tdClass = 'py-3 px-4 text-right whitespace-nowrap';
+        var tdClass = 'py-3 px-4 text-xs text-right whitespace-nowrap';
 
         var ovHeaderHtml =
           '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
@@ -3230,7 +3233,7 @@ function formatShortDate(isoDateStr) {
                 var label = overviewRowLabel(row, isYearlyView);
                 return (
                   '<tr class="hover:bg-slate-800/40 transition-colors">' +
-                  '<td data-label="' + periodHeader + '" class="py-3 px-4 whitespace-nowrap">' + escapeHtml(label) + '</td>' +
+                  '<td data-label="' + periodHeader + '" class="py-3 px-4 text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(label) + '</td>' +
                   '<td data-label="' + colPrefix + ' Deposits" class="' + tdClass + ' text-emerald-400">' + escapeHtml(formatCurrency(row.deposit)) + '</td>' +
                   '<td data-label="' + colPrefix + ' Withdraws" class="' + tdClass + ' bright-red-num">' + escapeHtml(formatCurrency(row.withdraw)) + '</td>' +
                   '<td data-label="' + colPrefix + ' Tips" class="' + tdClass + ' text-purple-400">' + escapeHtml(formatCurrency(row.tips)) + '</td>' +
@@ -3331,19 +3334,19 @@ function formatShortDate(isoDateStr) {
           '<div class="space-y-8">' +
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4">' +
           '<div>' +
-          '<h2 class="text-base font-semibold uppercase">EMPLOYEE INFO</h2>' +
+          '<h2 class="text-base font-semibold uppercase" style="font-size:14px;">EMPLOYEE INFO</h2>' +
           '</div>' +
           '<form id="employee-form-link-form" class="space-y-3">' +
           '<div class="space-y-1">' +
           '<input id="employee-form-csv-url" type="url" aria-label="Responses CSV URL" value="' +
           escapeHtml(state.employeeFormUrl) +
-          '" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" style="background-color: #36211A; border-color: #f05e1b;" class="app-select w-full rounded-xl border border-[#f05e1b] px-3.5 py-2 text-sm" />' +
+          '" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" style="background-color: #36211A; border-color: #f05e1b;" class="app-select w-full rounded-xl border border-[#f05e1b] px-3.5 py-2 text-xs text-slate-300" />' +
           '</div>' +
           '<div class="flex flex-wrap items-center justify-between gap-3 pt-1">' +
           '<div class="flex flex-wrap items-center gap-3">' +
           '<button type="submit" ' +
           (state.employeeInfoSyncing ? 'disabled' : '') +
-          ' class="px-4 py-2 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-sm font-medium uppercase shadow-sm disabled:opacity-50">' +
+          ' class="px-4 py-2 rounded-xl bg-[#36211A] border border-[#f05e1b] text-slate-300 text-xs font-medium uppercase shadow-sm disabled:opacity-50">' +
           (state.employeeInfoSyncing ? 'SYNCING...' : 'SYNC NOW') +
           '</button>' +
           '</div>' +
@@ -3353,7 +3356,7 @@ function formatShortDate(isoDateStr) {
           '</section>' +
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4">' +
           '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
-          '<div><h2 class="text-base font-semibold uppercase">EMPLOYEE INFORMATION</h2></div>' +
+          '<div><h2 class="text-base font-semibold uppercase" style="font-size:14px;">EMPLOYEE INFORMATION</h2></div>' +
           '<div class="flex flex-wrap items-center gap-3">' +
           '<input id="employee-info-search-input" type="search" value="' +
           escapeHtml(state.employeeInfoSearch) +
@@ -3364,7 +3367,7 @@ function formatShortDate(isoDateStr) {
           '<div class="table-outer overflow-hidden">' +
           '<div class="table-scroll"><table style="background-color: #36211A;" class="w-full text-left border-collapse"><thead>' +
           infoBuilt.theadHtml +
-          '</thead><tbody id="employee-info-tbody" class="divide-y divide-slate-800/70 text-sm">' +
+          '</thead><tbody id="employee-info-tbody" class="divide-y divide-slate-800/70 text-xs text-slate-300">' +
           infoBuilt.tbodyHtml +
           '</tbody></table></div>' +
           renderEmployeeInfoPaginationHtml(infoBuilt) +
@@ -3603,7 +3606,7 @@ function formatShortDate(isoDateStr) {
           : ledger
               .map(function (row) {
                 var owedCell =
-                  '<span class="font-normal text-white">' +
+                  '<span class="font-normal text-slate-300">' +
                   escapeHtml(formatCurrency(row.owed)) +
                   '</span>';
 
@@ -3622,7 +3625,7 @@ function formatShortDate(isoDateStr) {
         return (
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4">' +
           '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
-          '<div><h2 class="text-lg font-semibold uppercase">TIPS</h2></div>' +
+          '<div><h2 class="text-base font-semibold uppercase">TIPS</h2></div>' +
           '<div class="flex flex-wrap items-center gap-3">' +
           '<button type="button" ' +
           getNoDataButtonAttrs(processAllLocked) +
@@ -3635,12 +3638,12 @@ function formatShortDate(isoDateStr) {
           '<th class="py-3 px-5 text-center">NAME</th>' +
           '<th class="py-3 px-5 text-center">TIP AMOUNT</th>' +
           '<th class="py-3 px-5 text-center">Action</th>' +
-          '</tr></thead><tbody id="tips-ledger-tbody" class="divide-y divide-slate-800/70 text-sm">' +
+          '</tr></thead><tbody id="tips-ledger-tbody" class="divide-y divide-slate-800/70 text-xs text-slate-300">' +
           tipsRowsHtml +
           '</tbody></table></div>' +
           (ledger.length === 0
             ? ''
-            : '<div id="tips-total-footer" class="px-5 py-3 text-center text-sm uppercase" style="background-color:#170D09;border-top:1px solid #1e293b;">TOTAL TIPS: <span class="text-white">' +
+            : '<div id="tips-total-footer" class="px-5 py-3 text-center text-xs text-slate-300 uppercase" style="background-color:#170D09;border-top:1px solid #1e293b;">TOTAL TIPS: <span class="text-slate-300">' +
               escapeHtml(formatCurrency(totalOwedTips)) + '</span></div>') +
           '</div></section>'
         );
@@ -3723,10 +3726,10 @@ function formatShortDate(isoDateStr) {
         state.historyPage = page.page;
         var cell = '<td class="py-3 px-4 text-center whitespace-nowrap">';
         return '<div id="tip-history-results" class="table-outer overflow-hidden">' +
-          '<div class="table-scroll" style="overflow-x:auto;"><table class="w-full border-collapse text-sm" style="background-color:#36211A;"><thead>' +
+          '<div class="table-scroll" style="overflow-x:auto;"><table class="w-full border-collapse text-xs" style="background-color:#36211A;"><thead>' +
           '<tr style="background-color:#170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
           ['Transaction ID', (mode === 'all' ? 'Sale Date' : periodPrefix(mode, year, historyMonth()).toUpperCase() + ' SALE DATE'), 'Name', (mode === 'all' ? 'Tip Amount' : periodPrefix(mode, year, historyMonth()) + ' Tip Amount'), 'Action'].map(function (h) { return '<th class="py-3 px-4 text-center">' + escapeHtml(h) + '</th>'; }).join('') +
-          '</tr></thead><tbody class="divide-y divide-slate-800/70">' +
+          '</tr></thead><tbody class="divide-y divide-slate-800/70 text-xs text-slate-300">' +
           (page.slice.length ? page.slice.map(function (x) {
             return '<tr class="hover:bg-slate-800/40 transition-colors">' + cell + escapeHtml(x.id) + '</td>' +
               cell + escapeHtml(x.sale) + '</td>' + cell + escapeHtml(x.name) + '</td>' + cell + escapeHtml(formatCurrency(x.tip)) + '</td>' +
