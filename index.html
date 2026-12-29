@@ -130,11 +130,11 @@
     }
     .mode-switcher button, .period-menu button { -webkit-tap-highlight-color: transparent; }
     .limit-select { height: 34px; }
-    .limit-select, .limit-select option, #roster-add-form select, #roster-add-form option, input[id$="-page-input"] { color: #94a3b8 !important; }
-    /* Roster: the selects and ADD button match the NA/EU/AU box height. */
+    .limit-select, .limit-select option, #add-employee-modal select, #add-employee-modal option, input[id$="-page-input"] { color: #94a3b8 !important; }
+    /* Roster: the ADD EMPLOYEE button matches the NA/EU/AU box height. */
     #roster-header-stats { min-height: 34px; }
-    #roster-add-form select,
-    #roster-add-form button { height: 34px; box-sizing: border-box; }
+    #roster-add-button { height: 34px; box-sizing: border-box; }
+    #add-employee-modal select { height: 38px; box-sizing: border-box; }
     /* Add Transaction: Type matches the Amount and Description box height. */
     #add-transaction-modal input,
     #add-transaction-modal .period-switcher { height: 38px; box-sizing: border-box; }
@@ -394,9 +394,9 @@
       -webkit-text-fill-color: #ffffff !important;
       caret-color: #ffffff;
     }
-    /* All table body text is 14px; headers keep their own size. */
+    /* All table text is 12px. */
     table tbody td,
-    table tbody td *:not([data-date-popover], [data-date-popover] *) { font-size: 14px !important; }
+    table, table *:not([data-date-popover], [data-date-popover] *), table tbody td::before { font-size: 12px !important; }
   </style>
 </head>
 <body class="antialiased bg-[#171717] text-slate-100 transition-colors duration-200">
@@ -1556,8 +1556,10 @@ employeeFormUrl: DEFAULT_EMPLOYEE_CSV_URL,
         manualTxFeedback: null,
         manualTxInvalid: { amount: false, desc: false },
         showAddTxModal: false,
+        showAddEmployeeModal: false,
         confirmClearRecords: false,
         confirmClearTips: false,
+        confirmProcessAll: false,
         employeeInfoSearch: '',
         employeeInfoStatus: null,
         employeeInfoSyncing: false,
@@ -1616,7 +1618,12 @@ employeeFormUrl: DEFAULT_EMPLOYEE_CSV_URL,
         state.removeRosterSelectedId = '';
         state.confirmClearRecords = false;
         state.confirmClearTips = false;
+        state.confirmProcessAll = false;
         state.showAddTxModal = false;
+        state.showAddEmployeeModal = false;
+        state.rosterNameInput = '';
+        state.rosterRoleInput = '';
+        if (state.rosterFeedback && state.rosterFeedback.type === 'error') state.rosterFeedback = null;
         if (state.manualTxFeedback && state.manualTxFeedback.type === 'error') state.manualTxFeedback = null;
         state.manualTxInvalid = { amount: false, desc: false };
         state.manualTxAmount = '';
@@ -2767,8 +2774,7 @@ function formatShortDate(isoDateStr) {
           .join('');
       }
 
-      function renderRosterView() {
-        var rosterRowsHtml = buildRosterTableHtml();
+      function renderAddEmployeeModal() {
         var availableNames = getAvailableEmployeeNamesForRoster('', null);
         var selectedName = availableNames.indexOf(state.rosterNameInput) !== -1
           ? state.rosterNameInput
@@ -2795,8 +2801,46 @@ function formatShortDate(isoDateStr) {
             })
             .join('');
 
+        var errorHtml = '';
+        if (state.rosterFeedback && state.rosterFeedback.type === 'error') {
+          errorHtml =
+            '<div id="roster-feedback-banner"><div class="px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-[#ff2a2a]/15 bright-red-num">' +
+            escapeHtml(state.rosterFeedback.message) +
+            '</div></div>';
+        }
+
+        return renderModalShell(
+          'add-employee-modal',
+          'add-employee-title',
+          'ADD EMPLOYEE',
+          '<div class="space-y-3">' +
+            '<div class="grid grid-cols-2 gap-3">' +
+            '<div class="space-y-1.5 min-w-0">' +
+            '<label for="roster-name-select" class="block text-xs font-medium uppercase text-slate-400">EMPLOYEE NAME</label>' +
+            '<select id="roster-name-select" ' + (availableNames.length === 0 ? 'disabled' : '') +
+            ' style="background-color: #36211A;" class="app-select w-full rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-sm">' +
+            (availableNames.length === 0
+              ? '<option value="" selected>No employee names loaded</option>'
+              : nameOptionsHtml) +
+            '</select></div>' +
+            '<div class="space-y-1.5 min-w-0">' +
+            '<label for="roster-role-select" class="block text-xs font-medium uppercase text-slate-400">POSITION</label>' +
+            '<select id="roster-role-select" style="background-color: #36211A;" class="app-select w-full rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-sm">' +
+            roleOptionsHtml +
+            '</select></div>' +
+            '</div>' +
+            errorHtml +
+            '</div>',
+          '<button type="button" data-action="submit-add-employee" class="px-4 py-2 rounded-xl text-sm font-normal bg-[#36211A] text-white border border-[#f05e1b] shadow-sm" style="font-size:12px;">ADD</button>'
+        );
+      }
+
+      function renderRosterView() {
+        var rosterRowsHtml = buildRosterTableHtml();
+        var availableNames = getAvailableEmployeeNamesForRoster('', null);
+
         var feedbackHtml = '';
-        if (state.rosterFeedback) {
+        if (state.rosterFeedback && !state.showAddEmployeeModal) {
           var isErr = state.rosterFeedback.type === 'error';
           feedbackHtml =
             '<div id="roster-feedback-banner"><span class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-medium ' +
@@ -2808,15 +2852,6 @@ function formatShortDate(isoDateStr) {
             '</span></div>';
         }
 
-        var rosterNameControl =
-          '<label for="roster-name-select" class="sr-only">Employee name</label>' +
-          '<select id="roster-name-select" ' + (availableNames.length === 0 ? 'disabled' : '') +
-          ' style="background-color: #36211A;" class="app-select rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-xs sm:text-sm">' +
-          (availableNames.length === 0
-            ? '<option value="" selected>No employee names loaded</option>'
-            : nameOptionsHtml) +
-          '</select>';
-
         return (
           '<div class="space-y-8">' +
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4">' +
@@ -2824,15 +2859,8 @@ function formatShortDate(isoDateStr) {
           '<div class="flex flex-wrap items-center gap-3">' +
           '<h2 class="text-base font-semibold uppercase">ROSTER</h2>' +
           renderRosterHeaderStatsHtml(state.roster) +
-          '<form id="roster-add-form" class="flex flex-wrap items-center gap-2">' +
-          rosterNameControl +
-          '<label for="roster-role-select" class="sr-only">Role</label>' +
-          '<select id="roster-role-select" style="background-color: #36211A;" class="app-select rounded-xl border border-[#f05e1b] bg-slate-950 px-3 py-1.5 text-xs sm:text-sm font-medium">' +
-          roleOptionsHtml +
-          '</select>' +
-          '<button type="submit" ' + (availableNames.length === 0 ? 'disabled' : '') +
-          ' class="px-3.5 py-1.5 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-xs sm:text-sm font-normal uppercase shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">ADD</button>' +
-          '</form>' +
+          '<button type="button" id="roster-add-button" data-action="open-add-employee" aria-haspopup="dialog" ' + (availableNames.length === 0 ? 'disabled' : '') +
+          ' class="px-3.5 py-1.5 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white font-normal uppercase shadow-sm disabled:opacity-40 disabled:cursor-not-allowed" style="font-size:12px;">ADD EMPLOYEE</button>' +
           '</div>' +
           feedbackHtml +
           '</div>' +
@@ -3142,7 +3170,7 @@ function formatShortDate(isoDateStr) {
       }
 
       function overviewRowLabel(row, isYearly) {
-        return isYearly ? String(row.year) : (MONTH_NAMES[row.month - 1] || '').toUpperCase() + ' - ' + row.year;
+        return isYearly ? String(row.year) : (MONTH_NAMES[row.month - 1] || '').toLowerCase().replace(/^./, function (c) { return c.toUpperCase(); }) + ' ' + row.year;
       }
 
       function buildOverviewPageData(data) {
@@ -3391,7 +3419,7 @@ function formatShortDate(isoDateStr) {
           '</h3>' +
           bodyHtml +
           '<div class="flex items-center justify-end gap-2.5 pt-2">' +
-          '<button type="button" data-action="cancel-confirm-modal" class="px-4 py-2 rounded-xl text-sm font-medium border border-[#f05e1b] bg-[#36211A]">CANCEL</button>' +
+          '<button type="button" data-action="cancel-confirm-modal" class="px-4 py-2 rounded-xl text-sm font-medium border border-[#f05e1b] bg-[#36211A]" style="font-size:12px;">CANCEL</button>' +
           footerHtml +
           '</div></div></div>'
         );
@@ -3402,10 +3430,14 @@ function formatShortDate(isoDateStr) {
           !state.showRemoveRosterPicker &&
           !state.confirmClearRecords &&
           !state.confirmClearTips &&
-          !state.showAddTxModal
+          !state.confirmProcessAll &&
+          !state.showAddTxModal &&
+          !state.showAddEmployeeModal
         ) {
           return '';
         }
+
+        if (state.showAddEmployeeModal) return renderAddEmployeeModal();
 
         if (state.showAddTxModal) {
           var modalTxType = normalizeTxType(state.manualTxType);
@@ -3447,7 +3479,7 @@ function formatShortDate(isoDateStr) {
               '</div>' +
               modalTxError +
               '</div>',
-            '<button type="button" data-action="add-manual-tx" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] text-white border border-[#f05e1b] shadow-sm">ADD</button>'
+            '<button type="button" data-action="add-manual-tx" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] text-white border border-[#f05e1b] shadow-sm" style="font-size:12px;">ADD</button>'
           );
         }
 
@@ -3460,16 +3492,24 @@ function formatShortDate(isoDateStr) {
           return renderModalShell(
             'remove-roster-picker-modal',
             'confirm-modal-title',
-            'REMOVE EMPLOYEE',
-            '<div class="text-sm">Remove <strong>' + escapeHtml(removeMember.name) + '</strong> from the roster?</div>',
-            '<button type="button" data-action="confirm-remove-selected-roster-member" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] text-[#ff2a2a] border border-[#ff2a2a] shadow-sm">REMOVE</button>'
+            'ARE YOU SURE YOU WANT TO REMOVE THIS EMPLOYEE?',
+            '',
+            '<button type="button" data-action="confirm-remove-selected-roster-member" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] text-[#ff2a2a] border border-[#ff2a2a] shadow-sm" style="font-size:12px;">REMOVE</button>'
           );
         }
 
-        var modalMessage = 'Every bank record and carried-over tip adjustment will be deleted. This cannot be undone.';
+        if (state.confirmProcessAll) {
+          return renderModalShell(
+            '',
+            'confirm-modal-title',
+            'ARE YOU SURE YOU WANT TO PROCESS ALL?',
+            '',
+            '<button type="button" data-action="confirm-process-all" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] text-[#ff2a2a] border border-[#ff2a2a] shadow-sm" style="font-size:12px;">PROCESS ALL</button>'
+          );
+        }
+
         var confirmAction = 'confirm-clear-records';
         if (state.confirmClearTips) {
-          modalMessage = 'Every processed tip will be marked as owed again.';
           confirmAction = 'confirm-clear-tips';
         }
         var modalTitle = 'ARE YOU SURE YOU WANT TO CLEAR ALL?';
@@ -3480,10 +3520,10 @@ function formatShortDate(isoDateStr) {
           '',
           'confirm-modal-title',
           modalTitle,
-          '<p class="text-sm text-slate-300">' + escapeHtml(modalMessage) + '</p>',
+          '',
           '<button type="button" data-action="' +
             escapeHtml(confirmAction) +
-            '" class="' +
+            '" style="font-size:12px;" class="' +
             buttonClasses +
             '">' +
             escapeHtml(confirmLabel) +
@@ -3547,8 +3587,8 @@ function formatShortDate(isoDateStr) {
           '</textarea>' +
           '<div class="flex flex-wrap items-center justify-between gap-3">' +
           '<div class="flex flex-wrap items-center gap-2">' +
-          '<button type="submit" class="px-4 py-2 rounded-xl bg-[#36211A] text-white border border-[#f05e1b] text-sm font-normal uppercase shadow-sm">IMPORT CSV</button>' +
-          '<button type="button" data-action="open-add-tx" class="px-4 py-2 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-sm font-normal uppercase shadow-sm">ADD TRANSACTION</button>' +
+          '<button type="submit" class="px-4 py-2 rounded-xl bg-[#36211A] text-white border border-[#f05e1b] text-sm font-normal uppercase shadow-sm" style="font-size:12px;">IMPORT CSV</button>' +
+          '<button type="button" data-action="open-add-tx" class="px-4 py-2 rounded-xl bg-[#36211A] border border-[#f05e1b] text-white text-sm font-normal uppercase shadow-sm" style="font-size:12px;">ADD TRANSACTION</button>' +
           '</div>' +
           '<div class="flex flex-wrap items-center gap-2">' +
           manualFeedbackHtml +
@@ -3612,11 +3652,11 @@ function formatShortDate(isoDateStr) {
 
                 return (
                   '<tr class="hover:bg-slate-800/40 transition-colors">' +
-                  '<td class="py-3.5 px-5 text-center">' + escapeHtml(row.person) + '</td>' +
-                  '<td class="py-3.5 px-5 text-center">' + owedCell + '</td>' +
-                  '<td class="py-3.5 px-5 text-center"><button type="button" data-action="process-person" data-person="' +
+                  '<td class="py-3 px-5 text-center">' + escapeHtml(row.person) + '</td>' +
+                  '<td class="py-3 px-5 text-center">' + owedCell + '</td>' +
+                  '<td class="py-3 px-5 text-center"><button type="button" data-action="process-person" data-person="' +
                   escapeHtml(row.personKey) +
-                  '" class="px-3.5 py-1.5 rounded-xl text-xs font-normal bg-[#36211A] text-red-500 border border-red-500">PROCESS TIPS</button></td>' +
+                  '" class="px-3.5 py-px rounded-xl text-xs font-normal bg-[#36211A] text-red-500 border border-red-500">PROCESS TIPS</button></td>' +
                   '</tr>'
                 );
               })
@@ -3733,7 +3773,7 @@ function formatShortDate(isoDateStr) {
           (page.slice.length ? page.slice.map(function (x) {
             return '<tr class="hover:bg-slate-800/40 transition-colors">' + cell + escapeHtml(x.id) + '</td>' +
               cell + escapeHtml(x.sale) + '</td>' + cell + escapeHtml(x.name) + '</td>' + cell + escapeHtml(formatCurrency(x.tip)) + '</td>' +
-              cell + '<button type="button" data-action="undo-tip" data-id="' + escapeHtml(x.key) + '"' + (window.habibiRole === 'docl' ? ' disabled style="opacity:0.55;cursor:not-allowed"' : '') + ' class="px-3.5 py-1.5 rounded-xl text-xs bg-[#36211A] text-red-500 border border-red-500">UNDO</button></td></tr>';
+              cell + '<button type="button" data-action="undo-tip" data-id="' + escapeHtml(x.key) + '"' + (window.habibiRole === 'docl' ? ' disabled style="opacity:0.55;cursor:not-allowed"' : '') + ' class="px-3.5 py-px rounded-xl text-xs bg-[#36211A] text-red-500 border border-red-500">UNDO</button></td></tr>';
           }).join('') : '<tr><td colspan="5" class="py-8 text-center text-slate-400"></td></tr>') +
           '</tbody></table></div>' +
           renderPaginationControls({ containerId: 'tip-history-pagination', statusId: 'tip-history-page-status', inputId: 'tip-history-page-input', page: page.page, totalPages: page.totalPages, prevAction: 'hist-prev-page', nextAction: 'hist-next-page' }) +
@@ -4072,6 +4112,7 @@ function formatShortDate(isoDateStr) {
 
         state.rosterNameInput = '';
         state.rosterRoleInput = '';
+        state.showAddEmployeeModal = false;
         setRosterFeedbackWithTimeout('success', 'Added ' + selectedName + '.', 2000);
         persistState();
         render();
@@ -4602,7 +4643,16 @@ function formatShortDate(isoDateStr) {
 
       function handleAction(action, id, person) {
 
-        if (action === 'open-add-tx') {
+        if (action === 'open-add-employee') {
+          resetModalState();
+          state.rosterFeedback = null;
+          state.showAddEmployeeModal = true;
+          render();
+          var nameSelect = document.getElementById('roster-name-select');
+          if (nameSelect) nameSelect.focus();
+        } else if (action === 'submit-add-employee') {
+          addRosterMember();
+        } else if (action === 'open-add-tx') {
           resetModalState();
           state.manualTxFeedback = null;
           state.manualTxInvalid = { amount: false, desc: false };
@@ -4746,8 +4796,13 @@ function formatShortDate(isoDateStr) {
             render();
           }
         } else if (action === 'process-all') {
+          if (computeData().totalOwedTips <= 0) return;
+          resetModalState();
+          state.confirmProcessAll = true;
+          render();
+        } else if (action === 'confirm-process-all') {
           var computed = computeData();
-          if (computed.totalOwedTips <= 0) return;
+          resetModalState();
           var allLedger = computed.tipsLedger;
           allLedger.forEach(function (row) {
             if (row.owed > 0) settleTipRow(row);
@@ -4914,13 +4969,6 @@ function formatShortDate(isoDateStr) {
           var val = String(e.target.value || '').trim();
           state.rosterRoleInput = val ? normalizeRosterRole(val) : '';
         });
-        var rosterAddForm = document.getElementById('roster-add-form');
-        if (rosterAddForm) {
-          rosterAddForm.addEventListener('submit', function (e) {
-            e.preventDefault();
-            addRosterMember();
-          });
-        }
 
         bindRosterDateInputs();
         bindRosterPositionSelect();
