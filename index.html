@@ -2262,9 +2262,7 @@ employeeFormUrl: '',
 
         var paged = paginateItems(filteredEmployees, limitRaw, pageRaw);
         var rowsHtml = paged.slice.length === 0
-          ? (searchTerm
-              ? '<tr><td colspan="6" class="py-8 text-center text-slate-400">No employees match "' + escapeHtml(searchRaw) + '".</td></tr>'
-              : '')
+          ? ''
           : paged.slice.map(function (emp) { return renderEmployeeStatsRowHtml(emp); }).join('');
 
         return Object.assign({}, paged, { html: rowsHtml });
@@ -2885,16 +2883,11 @@ employeeFormUrl: '',
 
         var tbodyHtml = '';
         if (paged.slice.length === 0) {
-          tbodyHtml =
-            '<tr><td colspan="' +
-            shownColumns.length +
-            '" class="py-10 text-center text-slate-400">' +
-            (searchTerm
-              ? 'No Google Form responses match "' + escapeHtml(searchRaw) + '".'
-              : state.employeeInfoSyncing
-                ? 'Loading employee info from Google Sheets...'
-                : '') +
-            '</td></tr>';
+          tbodyHtml = searchTerm
+            ? ''
+            : state.employeeInfoSyncing
+              ? '<tr><td colspan="' + shownColumns.length + '" class="py-10 text-center text-slate-400">Loading employee info from Google Sheets...</td></tr>'
+              : '';
         } else {
           tbodyHtml = paged.slice
             .map(function (row) {
