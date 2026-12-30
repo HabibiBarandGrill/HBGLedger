@@ -120,7 +120,6 @@
     }
     /* Equal columns: the date stepper is always as wide as the mode tabs. */
     .mode-switcher { --tabs-width: 208px; display: inline-grid; grid-auto-flow: column; grid-template-columns: var(--tabs-width); grid-auto-columns: max-content; gap: 8px; }
-    .period-stepper { width: 208px; }
     .period-stepper.is-year { width: 120px; justify-self: start; }
     /* No white focus ring on the month / year controls */
     .mode-switcher button:focus, .mode-switcher button:focus-visible,
@@ -142,12 +141,12 @@
     .period-menu.is-year { width: 120px; }
     .period-menu.is-year .period-menu-grid { grid-template-columns: repeat(2, 1fr); }
     .mode-switcher > .period-switcher { justify-content: center; flex-wrap: nowrap; }
-    .period-stepper { display: flex; align-items: center; justify-content: space-between; padding: 4px; border: 1px solid #f05e1b; border-radius: 12px; background: #36211A; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .period-stepper { width: 208px; display: flex; align-items: center; justify-content: space-between; padding: 4px; border: 1px solid #f05e1b; border-radius: 12px; background: #36211A; font-size: 12px; font-weight: 600; white-space: nowrap; }
     .period-stepper button { width: 32px; align-self: stretch; border-radius: 8px; font-size: 18px; line-height: 1; color: #ff7b3d; }
     .period-stepper button:hover:not(:disabled) { background: #462b22; }
     .period-stepper button:disabled { opacity: 0.3; cursor: default; }
     .period-stepper, .period-menu { text-transform: uppercase; }
-    .period-stepper .period-label { width: auto; flex: 1; font-size: 12px; font-weight: 400; color: #94a3b8; text-transform: uppercase; }
+    .period-stepper .period-label { width: auto; flex: 1; font-size: 12px; font-weight: 400; color: #94a3b8; }
     .period-menu { position: absolute; z-index: 60; width: 232px; padding: 8px; border: 1px solid #f05e1b; border-radius: 12px; background: #261813; color: #94a3b8; font-size: 12px; font-weight: 400; box-shadow: 0 16px 32px rgba(0, 0, 0, 0.5); }
     .period-menu-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
     .period-menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
@@ -293,7 +292,7 @@
         display: block;
         margin: 10px;
         overflow: hidden;
-        border: 1px solid rgba(240, 94, 27, 0.55);
+        border: 1px solid rgba(240, 94, 27, 0.55) !important;
         border-radius: 12px;
         background: #261813;
       }
@@ -309,10 +308,11 @@
         text-align: right;
         white-space: normal;
         overflow-wrap: anywhere;
-        border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        border-bottom: 1px solid rgba(148, 163, 184, 0.2) !important;
+        font-weight: 400;
       }
       .table-scroll tbody td:last-child {
-        border-bottom: none;
+        border-bottom: none !important;
       }
       .table-scroll tbody td::before {
         content: attr(data-label);
@@ -328,19 +328,6 @@
         border-top: none;
       }
 
-      /* Match every tab's mobile cards to the Roster cards */
-      .table-scroll tbody tr,
-      .table-scroll tbody tr ~ tr {
-        border: 1px solid rgba(240, 94, 27, 0.55) !important;
-      }
-      .table-scroll tbody td {
-        border-bottom: 1px solid rgba(148, 163, 184, 0.2) !important;
-        font-size: 12px;
-        font-weight: 400;
-      }
-      .table-scroll tbody td:last-child {
-        border-bottom: none !important;
-      }
       .table-scroll tbody td > button {
         justify-self: end;
         padding: 4px 10px;
@@ -493,7 +480,7 @@
       function dataOf(state) {
         var copy = {};
         Object.keys(state || {}).forEach(function (k) {
-          if (!/^(_rev$|empSummary|top5|records(Filter|Type|Limit|Page)|employeeInfo(Limit|Page))/.test(k)) copy[k] = state[k];
+          if (!/^(_rev$|empSummaryLimit|recordsLimit|employeeInfo(Limit|Page))/.test(k)) copy[k] = state[k];
         });
         return stable(copy);
       }
@@ -621,7 +608,6 @@
       });
       async function finishLogin(session) {
         try {
-          var loginName = (session.user.email || '').split('@')[0].toLowerCase();
           var appRole = session.user.app_metadata && session.user.app_metadata.role;
           // Roles come only from Supabase app_metadata.
           if (appRole !== 'manager' && appRole !== 'docl') {
@@ -691,8 +677,8 @@
   <script>
     window.habibiSupabaseReady.then(function () {
       var STORAGE_KEY = 'ledger_tips_hub_state_v2';
-      var DEFAULT_EMPLOYEE_CSV_URL = '';
       var LIMIT_CHOICES = [10, 25, 50, 100];
+    var DANGER_BUTTON_CLASS = 'px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase bright-red-num border border-[#ff2a2a]/40 hover:bg-[#ff2a2a]/10 transition-colors';
 
       var EMPLOYEE_INFO_HEADERS = [
         'Timestamp',
@@ -713,16 +699,6 @@
         'Senior Employee',
         'Employee'
       ];
-
-      var ROLE_GROUP_RANKS = {
-        'CEO': 0,
-        'COO': 1,
-        'Senior Manager': 2,
-        'Manager': 3,
-        'Trial Manager': 4,
-        'Senior Employee': 5,
-        'Employee': 6
-      };
 
       var ROLE_ALIASES = {
         'ceo/coo': 'CEO'
@@ -860,10 +836,7 @@
       }
 
       function getRoleRank(role) {
-        var norm = normalizeRosterRole(role);
-        return Object.prototype.hasOwnProperty.call(ROLE_GROUP_RANKS, norm)
-          ? ROLE_GROUP_RANKS[norm]
-          : ROLE_GROUP_RANKS['Employee'];
+        return ROSTER_ROLES.indexOf(normalizeRosterRole(role));
       }
 
       function formatLocalIsoDate(dateObj) {
@@ -987,7 +960,12 @@
       }
 
       function getEmployeeNameColumnIndex(headers) {
-        return findEmployeeHeaderIndex(headers, ['first last name', 'full name', 'employee name', 'name']);
+        var names = (Array.isArray(headers) ? headers : []).map(function (h) {
+        return String(h || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      });
+      var first = names.findIndex(function (n) { return n.indexOf('first last name') !== -1; });
+      if (first !== -1) return first;
+      return names.findIndex(function (n) { return n === 'full name' || n === 'employee name' || n === 'name'; });
       }
 
       function extractEmployeeInfoForName(targetName) {
@@ -1267,14 +1245,6 @@
           return { headers: [], rows: [], error: 'No CSV rows found.' };
         }
 
-        function normaliseHeading(value) {
-          return String(value || '')
-            .replace(/^\uFEFF/, '')
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, ' ')
-            .trim();
-        }
-
         // Excel exports may contain an empty first row (often just commas)
         // and/or an empty leading column. Find the real headings row rather
         // than assuming it is physical row 1.
@@ -1284,16 +1254,8 @@
 
         for (var scan = 0; scan < scanLimit; scan++) {
           var candidate = parseCsvLine(lines[scan]);
-          var candidateNorm = candidate.map(normaliseHeading);
-          var hasNameHeading = candidateNorm.some(function (h) {
-            return h === 'first last name' ||
-              h === 'full name' ||
-              h === 'employee name' ||
-              h === 'name' ||
-              (h.indexOf('first last name') !== -1);
-          });
-          if (hasNameHeading && candidateNorm.length >= 2) {
-            headerRowIndex = scan;
+          if (getEmployeeNameColumnIndex(candidate) !== -1 && candidate.length >= 2) {
+          headerRowIndex = scan;
             headerCells = candidate;
             break;
           }
@@ -1349,11 +1311,8 @@
           });
         }
 
-        var nameHeaderIndex = headers.findIndex(function (h) {
-          var n = normaliseHeading(h);
-          return n.indexOf('first last name') !== -1 || n === 'full name' || n === 'employee name' || n === 'name';
-        });
-        if (nameHeaderIndex === -1) {
+        var nameHeaderIndex = getEmployeeNameColumnIndex(headers);
+      if (nameHeaderIndex === -1) {
           return {
             headers: headers,
             rows: rows,
@@ -1484,7 +1443,7 @@
           paidTipIds: {},
           tipAdjustments: {},
           paidTipAdjustments: {},
-employeeFormUrl: DEFAULT_EMPLOYEE_CSV_URL,
+employeeFormUrl: '',
           employeeFormHeaders: [],
           employeeFormRows: [],
           employeeInfoLimit: 10,
@@ -1520,7 +1479,7 @@ employeeFormUrl: DEFAULT_EMPLOYEE_CSV_URL,
             paidTipAdjustments: Object.assign({}, parsed.paidTipAdjustments),
             employeeFormUrl: typeof parsed.employeeFormUrl === 'string' && parsed.employeeFormUrl.trim()
               ? parsed.employeeFormUrl.trim()
-              : DEFAULT_EMPLOYEE_CSV_URL,
+              : '',
             employeeFormHeaders: Array.isArray(parsed.employeeFormHeaders) ? parsed.employeeFormHeaders : [],
             employeeFormRows: Array.isArray(parsed.employeeFormRows) ? parsed.employeeFormRows : [],
             employeeInfoLimit: sanitizeRecordLimit(parsed.employeeInfoLimit),
@@ -2431,7 +2390,6 @@ function formatDaysBadge(isoDateStr) {
 function renderDateAndDaysCell(member, fieldName, isoDateStr) {
   var normDate = toIsoDateString(isoDateStr || '');
   var badge = formatDaysBadge(normDate);
-  var daysTextClass = 'text-slate-300';
   var displayLabel = normDate ? formatShortDate(normDate) : 'Pick date';
 
   return (
@@ -2451,7 +2409,7 @@ function renderDateAndDaysCell(member, fieldName, isoDateStr) {
           'value="' + escapeHtml(normDate) + '" ' +
           'class="sr-only" />' +
         '<span data-days-badge ' +
-          'class="text-xs font-normal ' + daysTextClass + '">' +
+          'class="text-xs font-normal text-slate-300">' +
           escapeHtml(badge.text) +
         '</span>' +
       '</div>' +
@@ -3009,9 +2967,7 @@ function formatShortDate(isoDateStr) {
 
         var rowsHtml = '';
         if (paged.slice.length === 0) {
-          rowsHtml = searchTerm
-            ? '<tr><td colspan="6" class="py-10 text-center text-slate-400">No transactions match "' + escapeHtml(searchRaw) + '".</td></tr>'
-            : '';
+          rowsHtml = '';
         } else {
           rowsHtml = paged.slice
             .map(function (rec) {
@@ -3067,7 +3023,14 @@ function formatShortDate(isoDateStr) {
         });
       }
 
-      function renderEmployeeStatsSection(data) {
+      function statsHeaderCells(prefix) {
+      return '<th class="py-3 px-4">Name</th>' +
+        ['Sale Amount', 'Sale Count', 'Tips', 'Delivery Sales', 'Delivery Count'].map(function (label) {
+          return '<th class="py-3 px-4 text-center">' + prefix + ' ' + label + '</th>';
+        }).join('');
+    }
+
+    function renderEmployeeStatsSection(data) {
         var currentEmpLimit = sanitizeRecordLimit(state.empSummaryLimit);
         var empSummaryBuilt = buildEmployeeSummaryPageData(
           data.employeesSummaryList,
@@ -3080,12 +3043,7 @@ function formatShortDate(isoDateStr) {
         var empStatsPrefix = periodPrefix(state.empSummaryMode, data.activeEmpSummaryYear, data.activeEmpSummaryMonth);
         var empSummaryHeaderHtml =
           '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
-          '<th class="py-3 px-4">Name</th>' +
-          '<th class="py-3 px-4 text-center">' + empStatsPrefix + ' Sale Amount</th>' +
-          '<th class="py-3 px-4 text-center">' + empStatsPrefix + ' Sale Count</th>' +
-          '<th class="py-3 px-4 text-center">' + empStatsPrefix + ' Tips</th>' +
-          '<th class="py-3 px-4 text-center">' + empStatsPrefix + ' Delivery Sales</th>' +
-          '<th class="py-3 px-4 text-center">' + empStatsPrefix + ' Delivery Count</th>' +
+          statsHeaderCells(empStatsPrefix) +
           '</tr>';
 
         return (
@@ -3146,12 +3104,7 @@ function formatShortDate(isoDateStr) {
           '<div class="table-outer overflow-hidden">' +
           '<div class="table-scroll"><table class="dashboard-stats-table w-full text-left border-collapse" style="background-color: #36211A;"><thead>' +
           '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
-          '<th class="py-3 px-4">Name</th>' +
-          '<th class="py-3 px-4 text-center">' + top5StatsPrefix + ' Sale Amount</th>' +
-          '<th class="py-3 px-4 text-center">' + top5StatsPrefix + ' Sale Count</th>' +
-          '<th class="py-3 px-4 text-center">' + top5StatsPrefix + ' Tips</th>' +
-          '<th class="py-3 px-4 text-center">' + top5StatsPrefix + ' Delivery Sales</th>' +
-          '<th class="py-3 px-4 text-center">' + top5StatsPrefix + ' Delivery Count</th>' +
+          statsHeaderCells(top5StatsPrefix) +
           '</tr></thead><tbody id="top-five-tbody" class="divide-y divide-slate-800/70 text-xs text-slate-300" style="background-color: #36211A;">' +
           rowsHtml +
           '</tbody></table></div></div></section>'
@@ -3267,7 +3220,7 @@ function formatShortDate(isoDateStr) {
                   '<td data-label="' + colPrefix + ' Tips" class="' + tdClass + ' text-purple-400">' + escapeHtml(formatCurrency(row.tips)) + '</td>' +
                   '<td data-label="' + colPrefix + ' Deliveries" class="' + tdClass + ' text-sky-400">' + escapeHtml(formatCurrency(row.delivery)) + '</td>' +
                   '<td data-label="' + colPrefix + ' DoCL Fees" class="' + tdClass + ' bright-red-num">' + escapeHtml(formatCurrency(row.docl)) + '</td>' +
-                  '<td data-label="' + colPrefix + ' Cash Flow" class="' + tdClass + ' ' + cfClass + '">' + escapeHtml(formatCurrency(Math.abs(cf))) + '</td>' +
+                  '<td data-label="' + colPrefix + ' Cash Flow" class="' + tdClass + ' ' + cfClass + '">' + escapeHtml(formatCurrency(cf)) + '</td>' +
                   '</tr>'
                 );
               })
@@ -3512,8 +3465,8 @@ function formatShortDate(isoDateStr) {
         if (state.confirmClearTips) {
           confirmAction = 'confirm-clear-tips';
         }
-        var modalTitle = 'ARE YOU SURE YOU WANT TO CLEAR ALL?';
-        var confirmLabel = 'CLEAR';
+        var modalTitle = state.confirmClearTips ? 'UNDO ALL PROCESSED TIPS? THEY WILL BE OWED AGAIN.' : 'ARE YOU SURE YOU WANT TO CLEAR ALL?';
+    var confirmLabel = state.confirmClearTips ? 'UNDO ALL' : 'CLEAR';
         var buttonClasses = 'px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] border border-red-500 text-red-500 shadow-sm';
 
         return renderModalShell(
@@ -3617,7 +3570,7 @@ function formatShortDate(isoDateStr) {
           '<button type="button" ' +
           getNoDataButtonAttrs(clearRecordsLocked) +
           ' data-action="request-clear-records" style="background-color: #36211A;" class="' +
-          escapeHtml(getNoDataButtonClass('px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase bright-red-num border border-[#ff2a2a]/40 hover:bg-[#ff2a2a]/10 transition-colors', clearRecordsLocked)) +
+          escapeHtml(getNoDataButtonClass(DANGER_BUTTON_CLASS, clearRecordsLocked)) +
           '">CLEAR RECORDS</button>' +
           '</div></div>' +
           '<div class="table-outer overflow-hidden">' +
@@ -3670,7 +3623,7 @@ function formatShortDate(isoDateStr) {
           '<button type="button" ' +
           getNoDataButtonAttrs(processAllLocked) +
           ' data-action="process-all" style="background-color: #36211A;" class="' +
-          escapeHtml(getNoDataButtonClass('px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase bright-red-num border border-[#ff2a2a]/40 hover:bg-[#ff2a2a]/10 transition-colors', processAllLocked)) +
+          escapeHtml(getNoDataButtonClass(DANGER_BUTTON_CLASS, processAllLocked)) +
           '">PROCESS ALL</button></div></div>' +
           '<div class="table-outer overflow-hidden">' +
           '<div class="table-scroll"><table style="background-color: #36211A;" class="w-full text-center border-collapse"><thead>' +
@@ -3707,10 +3660,10 @@ function formatShortDate(isoDateStr) {
           renderModeSwitcher('hist', state.historyMode || 'all', historyYears(), historyYear(), MONTH_NAMES, historyMonth(), 'hist-year-select', 'hist-month-select') +
           renderLimitSelect('tip-history-limit', sanitizeRecordLimit(state.historyLimit), 'Rows per page') +
           '<button type="button" ' +
-          getNoDataButtonAttrs(!state.paidTipIds || Object.keys(state.paidTipIds).length === 0) +
+          getNoDataButtonAttrs(!processedTipRows().length) +
           ' data-action="clear-all-processed-tips" style="background-color:#36211A;" class="' +
-          escapeHtml(getNoDataButtonClass('px-2.5 py-1.5 rounded-lg text-xs font-normal uppercase bright-red-num border border-[#ff2a2a]/40 hover:bg-[#ff2a2a]/10 transition-colors', !state.paidTipIds || Object.keys(state.paidTipIds).length === 0)) +
-          '">CLEAR TIPS</button>' +
+          escapeHtml(getNoDataButtonClass(DANGER_BUTTON_CLASS, !processedTipRows().length)) +
+          '">UNDO ALL</button>' +
           '</div></div>' + renderTipHistoryResults() + '</section>';
       }
 
@@ -3723,7 +3676,8 @@ function formatShortDate(isoDateStr) {
       }
 
       function historyYears() {
-        var years = state.records.map(function (r) { return extractYearMonth(r.timestamp).year; }).filter(Boolean);
+        var years = state.records.concat(processedTipRows().map(function (x) { return { timestamp: x.sale }; }))
+        .map(function (r) { return extractYearMonth(r.timestamp).year; }).filter(Boolean);
         years.push(new Date().getFullYear());
         return continuousYears(years);
       }
@@ -3746,16 +3700,24 @@ function formatShortDate(isoDateStr) {
         bindHistoryPager();
       }
 
-      function renderTipHistoryResults() {
+      function processedTipRows() {
+      var rows = state.records.map(function (r) {
+        var meta = parseDescriptionMetadata(r.description);
+        return { paid: state.paidTipIds[tipId(r)], key: tipId(r), deposit: normalizeTxType(r.type) === 'Deposit', name: cleanPersonName(meta.saleBy), id: r.id, sale: r.timestamp, tip: meta.tipAmount };
+      }).filter(function (x) { return x.paid && x.deposit && x.tip > 0; });
+      Object.keys(state.paidTipAdjustments).forEach(function (key) {
+        var adj = state.paidTipAdjustments[key];
+        if (key.indexOf('adjustment:') === 0) rows.push({ key: key, name: adj.name, id: 'ADJUSTMENT', sale: adj.at, tip: adj.amount });
+      });
+      return rows;
+    }
+
+    function renderTipHistoryResults() {
         var mode = state.historyMode || 'all';
         var year = historyYear();
         var query = String(state.historySearch || '').trim().toLowerCase();
-        var rows = state.records.map(function (r) {
-          var meta = parseDescriptionMetadata(r.description);
-          return { paid: state.paidTipIds[tipId(r)], key: tipId(r), deposit: normalizeTxType(r.type) === 'Deposit', name: cleanPersonName(meta.saleBy), id: r.id, sale: r.timestamp, tip: meta.tipAmount };
-        }).filter(function (x) {
-          if (!x.paid || !x.deposit || !(x.tip > 0)) return false;
-          if (mode !== 'all') {
+        var rows = processedTipRows().filter(function (x) {
+                  if (mode !== 'all') {
             var ym = extractYearMonth(x.sale);
             if (ym.year !== year || (mode === 'monthly' && ym.month !== historyMonth())) return false;
           }
@@ -4197,7 +4159,7 @@ function formatShortDate(isoDateStr) {
         var current = parseInt(state[pageKey], 10) || 1;
         var totalPages = getTotalPagesFn();
         state[pageKey] = Math.min(totalPages, Math.max(1, current + delta));
-        persistState();
+        if (pageKey === 'employeeInfoPage') persistState();
         syncFn();
       }
 
@@ -4206,7 +4168,7 @@ function formatShortDate(isoDateStr) {
         var info = buildFn();
         var rawVal = input ? input.value : state[pageKey];
         state[pageKey] = sanitizePageNumber(rawVal, info.totalPages);
-        persistState();
+        if (pageKey === 'employeeInfoPage') persistState();
         syncFn();
       }
 
@@ -4308,9 +4270,9 @@ function formatShortDate(isoDateStr) {
         state.employeeFormHeaders = parsed.headers;
         state.employeeFormRows = parsed.rows;
         addNewEmployeesToRoster(previousNames, getEmployeeFormNames(parsed.headers, parsed.rows));
-        state.employeeInfoPage = 1;
+        if (!isBackground) state.employeeInfoPage = 1;
 
-        if (parsed.rows.length === 0) {
+    if (parsed.rows.length === 0) {
           state.employeeInfoStatus = {
             type: 'error',
             message: 'CSV loaded, but it contains no employee response rows yet.',
@@ -4528,8 +4490,14 @@ function formatShortDate(isoDateStr) {
           left = Number((left - share).toFixed(2));
           state.paidTipIds[id] = new Date().toISOString();
         });
-        delete state.tipAdjustments[row.personKey];
+        // An adjustment with no unpaid sale gets its own history entry, so it can be undone.
+      if (!records.length && left > 0) {
+        var adjId = 'adjustment:' + Date.now() + ':' + row.personKey;
+        state.paidTipAdjustments[adjId] = { person: row.personKey, amount: left, name: row.person, at: getNowTimestampString() };
+        state.paidTipIds[adjId] = new Date().toISOString();
       }
+      delete state.tipAdjustments[row.personKey];
+    }
 
       function undoTip(id) {
         var saved = state.paidTipAdjustments[id];
@@ -4604,7 +4572,7 @@ function formatShortDate(isoDateStr) {
           state.manualTxFeedback = {
             type: 'error',
             message: amountMissing && descMissing
-              ? 'AMOUNT OR DESCRIPTION IS REQUIRED.'
+              ? 'AMOUNT AND DESCRIPTION ARE REQUIRED.'
               : amountMissing ? 'ENTER AN AMOUNT.' : 'ENTER A DESCRIPTION.',
           };
           render();
@@ -4667,8 +4635,9 @@ function formatShortDate(isoDateStr) {
           state.mobileNavOpen = !state.mobileNavOpen;
           render();
         } else if (action.indexOf('hist-mode-') === 0) {
-          state.historyMode = action.slice(10);
-          if (state.historyMode === 'monthly' || state.historyMode === 'yearly') {
+          var previousMode = state.historyMode || 'all';
+      state.historyMode = action.slice(10);
+          if (previousMode === 'all' && state.historyMode !== 'all') {
             var now = new Date();
             state.historyYear = now.getFullYear();
             state.historyMonth = now.getMonth() + 1;
@@ -4683,12 +4652,12 @@ function formatShortDate(isoDateStr) {
           persistState();
           render();
         } else if (action === 'clear-all-processed-tips') {
-          if (!state.paidTipIds || Object.keys(state.paidTipIds).length === 0) return;
+          if (!processedTipRows().length) return;
           resetModalState();
           state.confirmClearTips = true;
           render();
         } else if (action === 'confirm-clear-tips') {
-              Object.keys(state.paidTipIds).forEach(undoTip);
+              processedTipRows().forEach(function (x) { undoTip(x.key); });
           state.historyPage = 1;
           resetModalState();
           persistState();
@@ -4745,7 +4714,6 @@ function formatShortDate(isoDateStr) {
           }
           state[keys[0]] = parts[2];
           if (keys[3]) state[keys[3]] = 1;
-          persistState();
           render();
         } else if (action === 'emp-prev-page') {
           stepPage('empSummaryPage', -1, function () { return currentSummaryPage().totalPages; }, syncEmployeeSummaryView);
@@ -4754,9 +4722,8 @@ function formatShortDate(isoDateStr) {
         } else if (action === 'rec-type-all' || action === 'rec-type-Deposit' || action === 'rec-type-Withdraw' || action === 'rec-type-Deliveries') {
           state.recordsTypeFilter = action.replace('rec-type-', '');
           state.recordsPage = 1;
-          persistState();
-          render();
-        } else if (action === 'ov-mode-monthly' || action === 'ov-mode-yearly') {
+      render();
+    } else if (action === 'ov-mode-monthly' || action === 'ov-mode-yearly') {
           state.overviewMode = action === 'ov-mode-yearly' ? 'yearly' : 'monthly';
           state.overviewPage = 1;
           render();
@@ -4775,8 +4742,6 @@ function formatShortDate(isoDateStr) {
           render();
         } else if (action === 'confirm-clear-records') {
           state.records = [];
-          state.tipAdjustments = {};
-          state.paidTipAdjustments = {};
           state.recordsPage = 1;
           state.empSummaryPage = 1;
           state.importReport = null;
@@ -4928,24 +4893,20 @@ function formatShortDate(isoDateStr) {
       function bindViewEvents() {
         bindSelectChange('top5-year-select', function (e) {
           state.top5Year = parseInt(e.target.value, 10) || new Date().getFullYear();
-          persistState();
           render();
         });
         bindSelectChange('top5-month-select', function (e) {
           state.top5Month = parseInt(e.target.value, 10) || 1;
-          persistState();
           render();
         });
         bindSelectChange('emp-summary-year-select', function (e) {
           state.empSummaryYear = parseInt(e.target.value, 10) || new Date().getFullYear();
           state.empSummaryPage = 1;
-          persistState();
           render();
         });
         bindSelectChange('emp-summary-month-select', function (e) {
           state.empSummaryMonth = parseInt(e.target.value, 10) || 1;
           state.empSummaryPage = 1;
-          persistState();
           render();
         });
         bindSelectChange('employee-summary-limit-select', function (e) {
@@ -5002,13 +4963,11 @@ function formatShortDate(isoDateStr) {
         bindSelectChange('records-filter-year-select', function (e) {
           state.recordsFilterYear = parseInt(e.target.value, 10) || new Date().getFullYear();
           state.recordsPage = 1;
-          persistState();
           render();
         });
         bindSelectChange('records-filter-month-select', function (e) {
           state.recordsFilterMonth = parseInt(e.target.value, 10) || 1;
           state.recordsPage = 1;
-          persistState();
           render();
         });
         bindInput('bank-records-search-input', function (e) {
