@@ -2311,374 +2311,365 @@ employeeFormUrl: '',
         );
       }
 
-function formatDaysBadge(isoDateStr) {
-  if (!isoDateStr) {
-    return { text: '—' };
-  }
-
-  var parts = String(isoDateStr).split('-');
-  if (parts.length !== 3) {
-    return { text: '—' };
-  }
-
-  var year = Number(parts[0]);
-  var month = Number(parts[1]) - 1;
-  var day = Number(parts[2]);
-
-  var start = new Date(year, month, day);
-  if (
-    isNaN(start.getTime()) ||
-    start.getFullYear() !== year ||
-    start.getMonth() !== month ||
-    start.getDate() !== day
-  ) {
-    return { text: '—' };
-  }
-
-  var now = new Date();
-  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-  var msPerDay = 24 * 60 * 60 * 1000;
-  var diffDays = Math.round((today.getTime() - start.getTime()) / msPerDay);
-
-  if (diffDays === 0) {
-    return { text: 'Today' };
-  }
-
-  var isFuture = diffDays < 0;
-  var earlier = isFuture ? today : start;
-  var later = isFuture ? start : today;
-
-  var years = later.getFullYear() - earlier.getFullYear();
-  var anchor = new Date(
-    earlier.getFullYear() + years,
-    earlier.getMonth(),
-    earlier.getDate()
-  );
-  if (anchor.getMonth() !== earlier.getMonth()) {
-    anchor = new Date(earlier.getFullYear() + years, earlier.getMonth() + 1, 0);
-  }
-
-  if (anchor.getTime() > later.getTime()) {
-    years -= 1;
-    anchor = new Date(
-      earlier.getFullYear() + years,
-      earlier.getMonth(),
-      earlier.getDate()
-    );
-    if (anchor.getMonth() !== earlier.getMonth()) {
-      anchor = new Date(earlier.getFullYear() + years, earlier.getMonth() + 1, 0);
-    }
-  }
-
-  var days = Math.round((later.getTime() - anchor.getTime()) / msPerDay);
-
-  var segments = [];
-  if (years > 0) {
-    segments.push(years + ' ' + (years === 1 ? 'YEAR' : 'YEARS'));
-  }
-  if (days > 0) {
-    segments.push(days + ' ' + (days === 1 ? 'DAY' : 'DAYS'));
-  }
-
-  var label = segments.join(' ');
-  return {
-    text: isFuture ? 'in ' + label : label
-  };
-}
-
-function renderDateAndDaysCell(member, fieldName, isoDateStr) {
-  var normDate = toIsoDateString(isoDateStr || '');
-  var badge = formatDaysBadge(normDate);
-  var displayLabel = normDate ? formatShortDate(normDate) : 'Pick date';
-
-  return (
-    '<div class="relative inline-block" data-date-picker-root>' +
-      '<div class="flex flex-col items-center gap-0.5 whitespace-nowrap">' +
-        '<button type="button" ' +
-          'data-date-trigger ' +
-          'aria-expanded="false" ' +
-          'class="text-xs font-normal text-slate-300 focus:outline-none focus-visible:underline">' +
-          '<span data-date-label>' + escapeHtml(displayLabel) + '</span>' +
-        '</button>' +
-        '<input type="date" ' +
-          'tabindex="-1" ' +
-          'aria-hidden="true" ' +
-          'data-roster-date-field="' + escapeHtml(fieldName) + '" ' +
-          'data-id="' + escapeHtml(member.id) + '" ' +
-          'value="' + escapeHtml(normDate) + '" ' +
-          'class="sr-only" />' +
-        '<span data-days-badge ' +
-          'class="text-xs font-normal text-slate-300">' +
-          escapeHtml(badge.text) +
-        '</span>' +
-      '</div>' +
-      '<div data-date-popover ' +
-        'style="background-color: #261611;" ' +
-        'class="hidden fixed z-50 w-60 uppercase rounded-xl border border-[#f05e1b]/60 p-2.5 shadow-xl">' +
-      '</div>' +
-    '</div>'
-  );
-}
-
-(function initCustomDatePickers() {
-  if (window.__customDatePickersBound) return;
-  window.__customDatePickersBound = true;
-
-  var MONTHS = MONTH_NAMES.map(function (m) { return m.slice(0, 3).toUpperCase(); });
-  var WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-  var YEAR_SPAN_BACK = 126;
-  var YEAR_SPAN_FORWARD = 74;
-
-  function pad2(n) {
-    return n < 10 ? '0' + n : '' + n;
-  }
-
-  function closeAllPopovers(exceptRoot) {
-    document.querySelectorAll('[data-date-picker-root]').forEach(function (root) {
-      if (root === exceptRoot) return;
-      var pop = root.querySelector('[data-date-popover]');
-      var btn = root.querySelector('[data-date-trigger]');
-      if (pop) pop.classList.add('hidden');
-      if (btn) btn.setAttribute('aria-expanded', 'false');
-    });
-  }
-
-  function positionPopover(btn, pop) {
-    var rect = btn.getBoundingClientRect();
-    var popWidth = 240; // w-60
-    var left = Math.min(
-      Math.max(8, rect.left),
-      window.innerWidth - popWidth - 8
-    );
-    var top = rect.bottom + 6;
-    if (top + 270 > window.innerHeight && rect.top > 270) {
-      top = rect.top - 270;
-    }
-    pop.style.left = left + 'px';
-    pop.style.top = top + 'px';
-  }
-
-  function buildMonthOptions(activeMonth) {
-    var opts = '';
-    for (var m = 0; m < 12; m++) {
-      var sel = m === activeMonth ? ' selected' : '';
-      opts += '<option value="' + m + '"' + sel + ' class="bg-[#36211A] text-white">' + MONTHS[m] + '</option>';
-    }
-    return opts;
-  }
-
-  function buildYearOptions(activeYear, currentYear) {
-    var startYear = Math.min(currentYear - YEAR_SPAN_BACK, activeYear - 2);
-    var endYear = Math.max(currentYear + YEAR_SPAN_FORWARD, activeYear + 2);
-    var opts = '';
-    for (var y = startYear; y <= endYear; y++) {
-      var sel = y === activeYear ? ' selected' : '';
-      opts += '<option value="' + y + '"' + sel + ' class="bg-[#36211A] text-white">' + y + '</option>';
-    }
-    return opts;
-  }
-
-  function renderCalendarGrid(root, viewYear, viewMonth) {
-    var pop = root.querySelector('[data-date-popover]');
-    var input = root.querySelector('input[type="date"]');
-    if (!pop || !input) return;
-
-    var selected = input.value || '';
-    var today = new Date();
-    var currentYear = today.getFullYear();
-    var todayIso = getTodayIsoDate();
-
-    var firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay();
-    var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-
-    var groupCls =
-      'inline-flex items-center overflow-hidden rounded-md bg-[#36211A] ' +
-      'border border-[#f05e1b]/45 focus-within:border-[#ff7b3d]';
-    var selectCls =
-      'bg-[#36211A] px-1.5 py-0.5 text-xs font-semibold text-white [color-scheme:dark] ' +
-      'hover:bg-[#462b22] focus:outline-none cursor-pointer';
-
-    var html =
-      '<div class="mb-2 flex items-center justify-between gap-1 text-xs font-semibold text-white">' +
-        '<button type="button" data-cal-nav="-1" aria-label="Previous month" class="rounded px-1.5 py-1 text-white/75 hover:bg-[#36211A] hover:text-white">&lsaquo;</button>' +
-        '<div class="' + groupCls + '">' +
-          '<select data-cal-month aria-label="Month" class="' + selectCls + '">' +
-            buildMonthOptions(viewMonth) +
-          '</select>' +
-          '<select data-cal-year aria-label="Year" class="' + selectCls + ' border-l border-[#f05e1b]/30">' +
-            buildYearOptions(viewYear, currentYear) +
-          '</select>' +
-        '</div>' +
-        '<button type="button" data-cal-nav="1" aria-label="Next month" class="rounded px-1.5 py-1 text-white/75 hover:bg-[#36211A] hover:text-white">&rsaquo;</button>' +
-      '</div>' +
-      '<div class="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-white/50 mb-1">';
-
-    for (var w = 0; w < 7; w++) {
-      html += '<div>' + WEEKDAYS[w] + '</div>';
-    }
-    html += '</div><div class="grid grid-cols-7 gap-1 text-center text-xs">';
-
-    for (var b = 0; b < firstDayOfWeek; b++) {
-      html += '<div></div>';
-    }
-
-    for (var day = 1; day <= daysInMonth; day++) {
-      var iso = viewYear + '-' + pad2(viewMonth + 1) + '-' + pad2(day);
-      var isSelected = iso === selected;
-      var isToday = iso === todayIso;
-      var cls = 'h-7 w-7 rounded-md transition-colors ';
-
-      if (isSelected) {
-        cls += 'bg-[#f05e1b] font-semibold text-white';
-      } else if (isToday) {
-        cls += 'border border-[#ff7b3d] text-white hover:bg-[#36211A]';
-      } else {
-        cls += 'text-white/85 hover:bg-[#36211A] hover:text-white';
+      // Same calendar date N years later; Feb 29 falls back to Feb 28.
+      function addYearsClamped(date, years) {
+        var result = new Date(date.getFullYear() + years, date.getMonth(), date.getDate());
+        return result.getMonth() === date.getMonth()
+          ? result
+          : new Date(date.getFullYear() + years, date.getMonth() + 1, 0);
       }
 
-      html += '<button type="button" data-cal-day="' + iso + '" class="' + cls + '">' + day + '</button>';
-    }
-
-    html +=
-      '</div>' +
-      '<div class="mt-2 flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">' +
-        '<button type="button" data-cal-today class="uppercase text-[#ff7b3d] hover:underline">Today</button>' +
-        '<button type="button" data-cal-clear class="uppercase text-white/60 hover:text-white">Clear</button>' +
-      '</div>';
-
-    pop.dataset.viewYear = String(viewYear);
-    pop.dataset.viewMonth = String(viewMonth);
-    pop.innerHTML = html;
-  }
-
-  function setDateValue(root, newIso) {
-    var input = root.querySelector('input[type="date"]');
-    var label = root.querySelector('[data-date-label]');
-    var badgeEl = root.querySelector('[data-days-badge]');
-    var pop = root.querySelector('[data-date-popover]');
-    var btn = root.querySelector('[data-date-trigger]');
-
-    if (label) {
-      label.textContent = newIso ? formatShortDate(newIso) : 'Pick date';
-    }
-    if (badgeEl) {
-      var badge = formatDaysBadge(newIso);
-      badgeEl.textContent = badge.text;
-    }
-    if (pop) pop.classList.add('hidden');
-    if (btn) btn.setAttribute('aria-expanded', 'false');
-
-    if (input) {
-      input.value = newIso;
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  }
-
-  document.addEventListener('change', function (e) {
-    var root = e.target.closest('[data-date-picker-root]');
-    if (!root) return;
-
-    var monthSelect = e.target.closest('[data-cal-month]');
-    var yearSelect = e.target.closest('[data-cal-year]');
-    if (!monthSelect && !yearSelect) return;
-
-    var pop = root.querySelector('[data-date-popover]');
-    if (!pop) return;
-
-    var mEl = pop.querySelector('[data-cal-month]');
-    var yEl = pop.querySelector('[data-cal-year]');
-    var nextMonth = mEl ? Number(mEl.value) : Number(pop.dataset.viewMonth);
-    var nextYear = yEl ? Number(yEl.value) : Number(pop.dataset.viewYear);
-
-    if (!isNaN(nextYear) && !isNaN(nextMonth)) {
-      renderCalendarGrid(root, nextYear, nextMonth);
-    }
-  }, true);
-
-  document.addEventListener('click', function (e) {
-    var root = e.target.closest('[data-date-picker-root]');
-
-    if (!root) {
-      closeAllPopovers(null);
-      return;
-    }
-
-    if (e.target.closest('[data-cal-month], [data-cal-year]')) {
-      e.stopPropagation();
-      return;
-    }
-
-    var pop = root.querySelector('[data-date-popover]');
-    var input = root.querySelector('input[type="date"]');
-    var trigger = e.target.closest('[data-date-trigger]');
-
-    if (trigger) {
-      e.preventDefault();
-      e.stopPropagation();
-      var isOpen = pop && !pop.classList.contains('hidden');
-      closeAllPopovers(root);
-      if (pop) {
-        if (isOpen) {
-          pop.classList.add('hidden');
-          trigger.setAttribute('aria-expanded', 'false');
-        } else {
-          var parts = input && input.value ? input.value.split('-') : null;
-          var base = (parts && parts.length === 3)
-            ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
-            : new Date();
-          if (isNaN(base.getTime())) base = new Date();
-          renderCalendarGrid(root, base.getFullYear(), base.getMonth());
-          positionPopover(trigger, pop);
-          pop.classList.remove('hidden');
-          trigger.setAttribute('aria-expanded', 'true');
+      function formatDaysBadge(isoDateStr) {
+        if (!isoDateStr) {
+          return '—';
         }
+
+        var parts = String(isoDateStr).split('-');
+        if (parts.length !== 3) {
+          return '—';
+        }
+
+        var year = Number(parts[0]);
+        var month = Number(parts[1]) - 1;
+        var day = Number(parts[2]);
+
+        var start = new Date(year, month, day);
+        if (
+          isNaN(start.getTime()) ||
+          start.getFullYear() !== year ||
+          start.getMonth() !== month ||
+          start.getDate() !== day
+        ) {
+          return '—';
+        }
+
+        var now = new Date();
+        var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+        var msPerDay = 24 * 60 * 60 * 1000;
+        var diffDays = Math.round((today.getTime() - start.getTime()) / msPerDay);
+
+        if (diffDays === 0) {
+          return 'Today';
+        }
+
+        var isFuture = diffDays < 0;
+        var earlier = isFuture ? today : start;
+        var later = isFuture ? start : today;
+
+        var years = later.getFullYear() - earlier.getFullYear();
+        var anchor = addYearsClamped(earlier, years);
+        if (anchor > later) {
+          years -= 1;
+          anchor = addYearsClamped(earlier, years);
+        }
+
+        var days = Math.round((later.getTime() - anchor.getTime()) / msPerDay);
+
+        var segments = [];
+        if (years > 0) {
+          segments.push(years + ' ' + (years === 1 ? 'YEAR' : 'YEARS'));
+        }
+        if (days > 0) {
+          segments.push(days + ' ' + (days === 1 ? 'DAY' : 'DAYS'));
+        }
+
+        var label = segments.join(' ');
+        return isFuture ? 'in ' + label : label;
       }
-      return;
-    }
 
-    var navBtn = e.target.closest('[data-cal-nav]');
-    if (navBtn && pop) {
-      e.preventDefault();
-      e.stopPropagation();
-      var delta = Number(navBtn.getAttribute('data-cal-nav'));
-      var y = Number(pop.dataset.viewYear);
-      var m = Number(pop.dataset.viewMonth) + delta;
-      var adjusted = new Date(y, m, 1);
-      renderCalendarGrid(root, adjusted.getFullYear(), adjusted.getMonth());
-      return;
-    }
+      function renderDateAndDaysCell(member, fieldName, isoDateStr) {
+        var normDate = toIsoDateString(isoDateStr || '');
+        var badge = formatDaysBadge(normDate);
+        var displayLabel = normDate ? formatShortDate(normDate) : 'Pick date';
 
-    var dayBtn = e.target.closest('[data-cal-day]');
-    if (dayBtn) {
-      e.preventDefault();
-      e.stopPropagation();
-      setDateValue(root, dayBtn.getAttribute('data-cal-day'));
-      return;
-    }
+        return (
+          '<div class="relative inline-block" data-date-picker-root>' +
+            '<div class="flex flex-col items-center gap-0.5 whitespace-nowrap">' +
+              '<button type="button" ' +
+                'data-date-trigger ' +
+                'aria-expanded="false" ' +
+                'class="text-xs font-normal text-slate-300 focus:outline-none focus-visible:underline">' +
+                '<span data-date-label>' + escapeHtml(displayLabel) + '</span>' +
+              '</button>' +
+              '<input type="date" ' +
+                'tabindex="-1" ' +
+                'aria-hidden="true" ' +
+                'data-roster-date-field="' + escapeHtml(fieldName) + '" ' +
+                'data-id="' + escapeHtml(member.id) + '" ' +
+                'value="' + escapeHtml(normDate) + '" ' +
+                'class="sr-only" />' +
+              '<span data-days-badge ' +
+                'class="text-xs font-normal text-slate-300">' +
+                escapeHtml(badge) +
+              '</span>' +
+            '</div>' +
+            '<div data-date-popover ' +
+              'style="background-color: #261611;" ' +
+              'class="hidden fixed z-50 w-60 uppercase rounded-xl border border-[#f05e1b]/60 p-2.5 shadow-xl">' +
+            '</div>' +
+          '</div>'
+        );
+      }
 
-    if (e.target.closest('[data-cal-today]')) {
-      e.preventDefault();
-      e.stopPropagation();
-      setDateValue(root, getTodayIsoDate());
-      return;
-    }
+      (function initCustomDatePickers() {
+        if (window.__customDatePickersBound) return;
+        window.__customDatePickersBound = true;
 
-    if (e.target.closest('[data-cal-clear]')) {
-      e.preventDefault();
-      e.stopPropagation();
-      setDateValue(root, '');
-    }
-  }, true);
-})();
+        var MONTHS = MONTH_NAMES.map(function (m) { return m.slice(0, 3).toUpperCase(); });
+        var WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+        var YEAR_SPAN_BACK = 126;
+        var YEAR_SPAN_FORWARD = 74;
 
-function formatShortDate(isoDateStr) {
-  var parts = String(isoDateStr || '').split('-');
-  if (parts.length !== 3) return isoDateStr;
-  var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-  if (isNaN(d.getTime())) return isoDateStr;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
-}
+        function pad2(n) {
+          return n < 10 ? '0' + n : '' + n;
+        }
+
+        function closeAllPopovers(exceptRoot) {
+          document.querySelectorAll('[data-date-picker-root]').forEach(function (root) {
+            if (root === exceptRoot) return;
+            var pop = root.querySelector('[data-date-popover]');
+            var btn = root.querySelector('[data-date-trigger]');
+            if (pop) pop.classList.add('hidden');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+          });
+        }
+
+        function positionPopover(btn, pop) {
+          var rect = btn.getBoundingClientRect();
+          var popWidth = 240; // w-60
+          var left = Math.min(
+            Math.max(8, rect.left),
+            window.innerWidth - popWidth - 8
+          );
+          var top = rect.bottom + 6;
+          if (top + 270 > window.innerHeight && rect.top > 270) {
+            top = rect.top - 270;
+          }
+          pop.style.left = left + 'px';
+          pop.style.top = top + 'px';
+        }
+
+        function buildMonthOptions(activeMonth) {
+          var opts = '';
+          for (var m = 0; m < 12; m++) {
+            var sel = m === activeMonth ? ' selected' : '';
+            opts += '<option value="' + m + '"' + sel + ' class="bg-[#36211A] text-white">' + MONTHS[m] + '</option>';
+          }
+          return opts;
+        }
+
+        function buildYearOptions(activeYear, currentYear) {
+          var startYear = Math.min(currentYear - YEAR_SPAN_BACK, activeYear - 2);
+          var endYear = Math.max(currentYear + YEAR_SPAN_FORWARD, activeYear + 2);
+          var opts = '';
+          for (var y = startYear; y <= endYear; y++) {
+            var sel = y === activeYear ? ' selected' : '';
+            opts += '<option value="' + y + '"' + sel + ' class="bg-[#36211A] text-white">' + y + '</option>';
+          }
+          return opts;
+        }
+
+        function renderCalendarGrid(root, viewYear, viewMonth) {
+          var pop = root.querySelector('[data-date-popover]');
+          var input = root.querySelector('input[type="date"]');
+          if (!pop || !input) return;
+
+          var selected = input.value || '';
+          var today = new Date();
+          var currentYear = today.getFullYear();
+          var todayIso = getTodayIsoDate();
+
+          var firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay();
+          var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+          var groupCls =
+            'inline-flex items-center overflow-hidden rounded-md bg-[#36211A] ' +
+            'border border-[#f05e1b]/45 focus-within:border-[#ff7b3d]';
+          var selectCls =
+            'bg-[#36211A] px-1.5 py-0.5 text-xs font-semibold text-white [color-scheme:dark] ' +
+            'hover:bg-[#462b22] focus:outline-none cursor-pointer';
+
+          var html =
+            '<div class="mb-2 flex items-center justify-between gap-1 text-xs font-semibold text-white">' +
+              '<button type="button" data-cal-nav="-1" aria-label="Previous month" class="rounded px-1.5 py-1 text-white/75 hover:bg-[#36211A] hover:text-white">&lsaquo;</button>' +
+              '<div class="' + groupCls + '">' +
+                '<select data-cal-month aria-label="Month" class="' + selectCls + '">' +
+                  buildMonthOptions(viewMonth) +
+                '</select>' +
+                '<select data-cal-year aria-label="Year" class="' + selectCls + ' border-l border-[#f05e1b]/30">' +
+                  buildYearOptions(viewYear, currentYear) +
+                '</select>' +
+              '</div>' +
+              '<button type="button" data-cal-nav="1" aria-label="Next month" class="rounded px-1.5 py-1 text-white/75 hover:bg-[#36211A] hover:text-white">&rsaquo;</button>' +
+            '</div>' +
+            '<div class="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-white/50 mb-1">';
+
+          for (var w = 0; w < 7; w++) {
+            html += '<div>' + WEEKDAYS[w] + '</div>';
+          }
+          html += '</div><div class="grid grid-cols-7 gap-1 text-center text-xs">';
+
+          for (var b = 0; b < firstDayOfWeek; b++) {
+            html += '<div></div>';
+          }
+
+          for (var day = 1; day <= daysInMonth; day++) {
+            var iso = viewYear + '-' + pad2(viewMonth + 1) + '-' + pad2(day);
+            var isSelected = iso === selected;
+            var isToday = iso === todayIso;
+            var cls = 'h-7 w-7 rounded-md transition-colors ';
+
+            if (isSelected) {
+              cls += 'bg-[#f05e1b] font-semibold text-white';
+            } else if (isToday) {
+              cls += 'border border-[#ff7b3d] text-white hover:bg-[#36211A]';
+            } else {
+              cls += 'text-white/85 hover:bg-[#36211A] hover:text-white';
+            }
+
+            html += '<button type="button" data-cal-day="' + iso + '" class="' + cls + '">' + day + '</button>';
+          }
+
+          html +=
+            '</div>' +
+            '<div class="mt-2 flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">' +
+              '<button type="button" data-cal-today class="uppercase text-[#ff7b3d] hover:underline">Today</button>' +
+              '<button type="button" data-cal-clear class="uppercase text-white/60 hover:text-white">Clear</button>' +
+            '</div>';
+
+          pop.dataset.viewYear = String(viewYear);
+          pop.dataset.viewMonth = String(viewMonth);
+          pop.innerHTML = html;
+        }
+
+        function setDateValue(root, newIso) {
+          var input = root.querySelector('input[type="date"]');
+          var label = root.querySelector('[data-date-label]');
+          var badgeEl = root.querySelector('[data-days-badge]');
+          var pop = root.querySelector('[data-date-popover]');
+          var btn = root.querySelector('[data-date-trigger]');
+
+          if (label) {
+            label.textContent = newIso ? formatShortDate(newIso) : 'Pick date';
+          }
+          if (badgeEl) {
+            var badge = formatDaysBadge(newIso);
+            badgeEl.textContent = badge;
+          }
+          if (pop) pop.classList.add('hidden');
+          if (btn) btn.setAttribute('aria-expanded', 'false');
+
+          if (input) {
+            input.value = newIso;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
+
+        document.addEventListener('change', function (e) {
+          var root = e.target.closest('[data-date-picker-root]');
+          if (!root) return;
+
+          var monthSelect = e.target.closest('[data-cal-month]');
+          var yearSelect = e.target.closest('[data-cal-year]');
+          if (!monthSelect && !yearSelect) return;
+
+          var pop = root.querySelector('[data-date-popover]');
+          if (!pop) return;
+
+          var mEl = pop.querySelector('[data-cal-month]');
+          var yEl = pop.querySelector('[data-cal-year]');
+          var nextMonth = mEl ? Number(mEl.value) : Number(pop.dataset.viewMonth);
+          var nextYear = yEl ? Number(yEl.value) : Number(pop.dataset.viewYear);
+
+          if (!isNaN(nextYear) && !isNaN(nextMonth)) {
+            renderCalendarGrid(root, nextYear, nextMonth);
+          }
+        }, true);
+
+        document.addEventListener('click', function (e) {
+          var root = e.target.closest('[data-date-picker-root]');
+
+          if (!root) {
+            closeAllPopovers(null);
+            return;
+          }
+
+          if (e.target.closest('[data-cal-month], [data-cal-year]')) {
+            e.stopPropagation();
+            return;
+          }
+
+          var pop = root.querySelector('[data-date-popover]');
+          var input = root.querySelector('input[type="date"]');
+          var trigger = e.target.closest('[data-date-trigger]');
+
+          if (trigger) {
+            e.preventDefault();
+            e.stopPropagation();
+            var isOpen = pop && !pop.classList.contains('hidden');
+            closeAllPopovers(root);
+            if (pop) {
+              if (isOpen) {
+                pop.classList.add('hidden');
+                trigger.setAttribute('aria-expanded', 'false');
+              } else {
+                var parts = input && input.value ? input.value.split('-') : null;
+                var base = (parts && parts.length === 3)
+                  ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+                  : new Date();
+                if (isNaN(base.getTime())) base = new Date();
+                renderCalendarGrid(root, base.getFullYear(), base.getMonth());
+                positionPopover(trigger, pop);
+                pop.classList.remove('hidden');
+                trigger.setAttribute('aria-expanded', 'true');
+              }
+            }
+            return;
+          }
+
+          var navBtn = e.target.closest('[data-cal-nav]');
+          if (navBtn && pop) {
+            e.preventDefault();
+            e.stopPropagation();
+            var delta = Number(navBtn.getAttribute('data-cal-nav'));
+            var y = Number(pop.dataset.viewYear);
+            var m = Number(pop.dataset.viewMonth) + delta;
+            var adjusted = new Date(y, m, 1);
+            renderCalendarGrid(root, adjusted.getFullYear(), adjusted.getMonth());
+            return;
+          }
+
+          var dayBtn = e.target.closest('[data-cal-day]');
+          if (dayBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            setDateValue(root, dayBtn.getAttribute('data-cal-day'));
+            return;
+          }
+
+          if (e.target.closest('[data-cal-today]')) {
+            e.preventDefault();
+            e.stopPropagation();
+            setDateValue(root, getTodayIsoDate());
+            return;
+          }
+
+          if (e.target.closest('[data-cal-clear]')) {
+            e.preventDefault();
+            e.stopPropagation();
+            setDateValue(root, '');
+          }
+        }, true);
+      })();
+
+      function formatShortDate(isoDateStr) {
+        var parts = String(isoDateStr || '').split('-');
+        if (parts.length !== 3) return isoDateStr;
+        var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        if (isNaN(d.getTime())) return isoDateStr;
+        return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
+      }
 
       function buildRosterTableHtml() {
         var sorted = getSortedRosterList();
