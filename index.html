@@ -709,15 +709,6 @@
         'July', 'August', 'September', 'October', 'November', 'December'
       ];
 
-      var NAME_ALIASES = {
-        'rena fabel': 'Rena Fabel-Murphy',
-        'rain conan': 'Rain Collins',
-        'charlie synder': 'Charlie Smith',
-        'jacob smith': 'Jacob West',
-        'viola ripley': 'Viola Morella',
-        'rosa hunter': 'Rosa Chapman',
-      };
-
       var NAV_TABS = [
         { key: 'dashboard', action: 'tab-dashboard', label: 'DASHBOARD' },
         { key: 'tips', action: 'tab-tips', label: 'EMPLOYEE DATA' },
@@ -728,6 +719,7 @@
 
       var PERSISTED_KEYS = [
         'knownEmployeeNames',
+        'nameAliases',
         'empSummaryLimit',
         'recordsLimit',
         'records',
@@ -808,7 +800,8 @@
           .replace(/\s+/g, ' ')
           .trim();
         if (!cleaned) return null;
-        return NAME_ALIASES[cleaned.toLowerCase()] || cleaned;
+        var renamed = state && state.nameAliases;
+        return (renamed && renamed[cleaned.toLowerCase()]) || cleaned;
       }
 
       function normalizePersonKey(name) {
@@ -1446,6 +1439,7 @@
 employeeFormUrl: '',
           employeeFormHeaders: [],
           employeeFormRows: [],
+          nameAliases: {},
           employeeInfoLimit: 10,
           employeeInfoPage: 1,
         };
@@ -1471,6 +1465,7 @@ employeeFormUrl: '',
             recordsLimit: sanitizeRecordLimit(parsed.recordsLimit),
             records: normalizeStoredRecords(parsed.records),
             roster: normalizeRosterList(parsed.roster),
+            nameAliases: Object.assign({}, parsed.nameAliases),
             knownEmployeeNames: Array.isArray(parsed.knownEmployeeNames) ? parsed.knownEmployeeNames : null,
             owedOverrides: normalizeOverridesMap(parsed.owedOverrides),
             tipSettlements: normalizeSettlementsMap(parsed.tipSettlements),
@@ -2700,7 +2695,11 @@ employeeFormUrl: '',
                   '</select>'
                 : escapeHtml(normalizedRole)) +
               '</td>' +
-              '<td class="py-3 px-3 text-center text-xs whitespace-nowrap">' + escapeHtml(member.name) + '</td>' +
+              '<td class="py-3 px-3 text-center text-xs whitespace-nowrap">' +
+              (member.id === state.editRosterPositionMemberId
+                ? '<input type="text" id="roster-inline-name-input" aria-label="Employee name" autocomplete="off" value="' + escapeHtml(member.name) + '" style="background-color: #36211A; outline: none; box-shadow: none;" class="rounded-lg border border-[#f05e1b] px-2 py-1 text-xs">'
+                : escapeHtml(member.name)) +
+              '</td>' +
               '<td class="py-3 px-3 text-center text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(member.phoneNumber || '—') + '</td>' +
               '<td class="py-3 px-3 text-center text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(member.bankNumber || '—') + '</td>' +
               '<td class="py-3 px-3 text-center text-xs text-slate-300 whitespace-nowrap">' + escapeHtml(member.citizenId || '—') + '</td>' +
@@ -2711,8 +2710,10 @@ employeeFormUrl: '',
               '<div class="roster-actions">' +
               '<button type="button" data-action="open-edit-roster-position-picker" data-id="' + escapeHtml(member.id) + '"' +
               ' aria-label="Edit ' + escapeHtml(member.name) + '" style="background-color: #36211A;" class="px-2.5 py-1 rounded-lg text-xs uppercase border border-[#f05e1b] transition-colors">' + (member.id === state.editRosterPositionMemberId ? 'CANCEL' : 'EDIT') + '</button>' +
-              '<button type="button" data-action="open-remove-roster-picker" data-id="' + escapeHtml(member.id) + '"' +
-              ' aria-label="Remove ' + escapeHtml(member.name) + '" style="background-color: #36211A; border-color: #ff2a2a; color: #ff2a2a;" class="px-2.5 py-1 rounded-lg text-xs uppercase border hover:bg-[#ff2a2a]/10 transition-colors">REMOVE</button>' +
+              (member.id === state.editRosterPositionMemberId
+                ? '<button type="button" data-action="save-roster-edit" style="background-color: #36211A;" class="px-2.5 py-1 rounded-lg text-xs uppercase border border-[#f05e1b] transition-colors">SAVE</button>'
+                : '<button type="button" data-action="open-remove-roster-picker" data-id="' + escapeHtml(member.id) + '"' +
+              ' aria-label="Remove ' + escapeHtml(member.name) + '" style="background-color: #36211A; border-color: #ff2a2a; color: #ff2a2a;" class="px-2.5 py-1 rounded-lg text-xs uppercase border hover:bg-[#ff2a2a]/10 transition-colors">REMOVE</button>') +
               '</div>' +
               '</td>' +
               '</tr>'
@@ -3429,7 +3430,7 @@ employeeFormUrl: '',
           return renderModalShell(
             'remove-roster-picker-modal',
             'confirm-modal-title',
-            'ARE YOU SURE YOU WANT TO REMOVE THIS EMPLOYEE?',
+            'ARE YOU SURE YOU WANT TO REMOVE ' + String(removeMember.name).toUpperCase() + '?',
             '',
             '<button type="button" data-action="confirm-remove-selected-roster-member" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#36211A] text-[#ff2a2a] border border-[#ff2a2a] shadow-sm" style="font-size:12px;">REMOVE</button>'
           );
@@ -4002,8 +4003,9 @@ employeeFormUrl: '',
       }
 
       function bindRosterPositionSelect() {
-        bindSelectChange('roster-inline-position-select', function (e) {
-          saveRosterPositionChange(e.target.value);
+        var input = document.getElementById('roster-inline-name-input');
+        if (input) input.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); saveRosterEdit(); }
         });
       }
 
@@ -4064,22 +4066,63 @@ employeeFormUrl: '',
         render();
       }
 
-      function saveRosterPositionChange(nextValue) {
+      // Carries a name change over to past sales, tips and employee stats.
+      function renamePerson(oldName, newName) {
+        var oldKey = normalizePersonKey(oldName);
+        var newKey = newName.toLowerCase();
+        var aliases = Object.assign({}, state.nameAliases);
+        delete aliases[newKey];
+        Object.keys(aliases).forEach(function (k) {
+          if (aliases[k].toLowerCase() === oldKey) aliases[k] = newName;
+        });
+        aliases[oldKey] = newName;
+        state.nameAliases = aliases;
+
+        if (oldKey !== newKey && state.tipAdjustments[oldKey] !== undefined) {
+          state.tipAdjustments[newKey] = Number(((state.tipAdjustments[newKey] || 0) + state.tipAdjustments[oldKey]).toFixed(2));
+          delete state.tipAdjustments[oldKey];
+        }
+        Object.keys(state.paidTipAdjustments).forEach(function (id) {
+          var adj = state.paidTipAdjustments[id];
+          if (adj.person !== oldKey) return;
+          adj.person = newKey;
+          if (adj.name) adj.name = newName;
+        });
+        if (state.knownEmployeeNames && state.knownEmployeeNames.indexOf(newKey) === -1) {
+          state.knownEmployeeNames.push(newKey);
+        }
+      }
+
+      function saveRosterEdit() {
         var targetId = state.editRosterPositionMemberId;
-        var updatedName = '';
+        var member = state.roster.find(function (m) { return m.id === targetId; });
+        var input = document.getElementById('roster-inline-name-input');
+        var select = document.getElementById('roster-inline-position-select');
+        if (!member || !input || !select) return;
+
+        var newName = input.value.replace(/\s+/g, ' ').trim();
+        var duplicate = state.roster.some(function (m) {
+          return m.id !== targetId && String(m.name || '').trim().toLowerCase() === newName.toLowerCase();
+        });
+        if (!newName || duplicate) {
+          alert(duplicate ? 'That employee is already on the roster.' : 'Enter a name.');
+          return;
+        }
+
+        var changes = { name: newName };
+        var nextPosition = normalizeRosterRole(select.value);
+        if (nextPosition !== normalizeRosterRole(member.position)) {
+          changes.position = nextPosition;
+          changes.promotionDate = getTodayIsoDate();
+        }
+        if (newName !== member.name) renamePerson(member.name, newName);
         state.roster = state.roster.map(function (m) {
-          if (m.id !== targetId) return m;
-          updatedName = m.name;
-          var nextPosition = normalizeRosterRole(nextValue);
-          if (nextPosition === normalizeRosterRole(m.position)) return m;
-          return Object.assign({}, m, { position: nextPosition, promotionDate: getTodayIsoDate() });
+          return m.id === targetId ? Object.assign({}, m, changes) : m;
         });
 
         state.editRosterPositionMemberId = '';
-        if (updatedName) {
-          setRosterFeedbackWithTimeout('success', 'Updated ' + updatedName + '.', 2000);
-          persistState();
-        }
+        setRosterFeedbackWithTimeout('success', 'Updated ' + newName + '.', 2000);
+        persistState();
         render();
       }
 
@@ -4659,6 +4702,8 @@ employeeFormUrl: '',
           render();
           var inlineSelect = document.getElementById('roster-inline-position-select');
           if (inlineSelect) inlineSelect.focus();
+        } else if (action === 'save-roster-edit') {
+          saveRosterEdit();
         } else if (action === 'open-remove-roster-picker') {
           if (state.roster.some(function (m) { return m.id === id; })) {
             resetModalState();
@@ -5062,7 +5107,7 @@ employeeFormUrl: '',
       };
       window.habibiApplyShared = function () {
         var fresh = loadPersistedState();
-        ['knownEmployeeNames', 'records', 'roster', 'owedOverrides', 'tipSettlements', 'paidTipIds',
+        ['knownEmployeeNames', 'nameAliases', 'records', 'roster', 'owedOverrides', 'tipSettlements', 'paidTipIds',
           'tipAdjustments', 'paidTipAdjustments', 'employeeFormUrl', 'employeeFormHeaders', 'employeeFormRows'
         ].forEach(function (key) { state[key] = fresh[key]; });
         configureAutoSyncTimer();
