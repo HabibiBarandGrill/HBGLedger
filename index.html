@@ -1747,11 +1747,32 @@ employeeFormUrl: '',
         return b._chain - a._chain;
       }
 
+      // Months that have data, as sorted numbers such as 202612.
+      function dataPeriods(timestamps) {
+        var seen = {};
+        timestamps.forEach(function (ts) {
+          var ym = extractYearMonth(ts);
+          if (ym.year && ym.month) seen[ym.year * 100 + ym.month] = true;
+        });
+        return Object.keys(seen).map(Number).sort(function (a, b) { return a - b; });
+      }
+      function periodYears(periods) {
+        return periods.map(function (p) { return Math.floor(p / 100); })
+          .filter(function (y, i, all) { return all.indexOf(y) === i; });
+      }
+      // Keep the chosen period if it has data, otherwise move to the nearest one that does.
+      function pickPeriod(periods, mode, year, month) {
+        var wanted = year * 100 + month;
+        if (!periods.length || (mode !== 'yearly' && periods.indexOf(wanted) !== -1)) return { year: year, month: month };
+        var sameYear = periods.filter(function (p) { return Math.floor(p / 100) === year; });
+        var earlier = periods.filter(function (p) { return p < wanted; });
+        var found = sameYear.length ? sameYear[sameYear.length - 1]
+          : earlier.length ? earlier[earlier.length - 1] : periods[0];
+        return { year: Math.floor(found / 100), month: found % 100 };
+      }
+
       function computeData() {
         var currentYear = new Date().getFullYear();
-        var yearsSet = {};
-        yearsSet[currentYear] = true;
-
         var indexedRecords = state.records.map(function (rec, origIdx) {
           var amt = Number(rec.amount) || 0;
           var normalizedType = normalizeTxType(rec.type);
@@ -1759,7 +1780,6 @@ employeeFormUrl: '',
           var meta = parseDescriptionMetadata(rec.description);
           var ym = extractYearMonth(rec.timestamp);
           var sortTs = parseTimestampSortValue(rec.timestamp);
-          if (ym.year) yearsSet[ym.year] = true;
 
           return {
             id: rec.id,
@@ -1863,15 +1883,18 @@ employeeFormUrl: '',
 
         var recordsWithBalance = indexedRecords.slice().sort(compareRecordsNewestFirst);
 
-        var availableYears = continuousYears(Object.keys(yearsSet).map(Number));
-
-        var fallbackYear = availableYears[0] || currentYear;
-        var activeEmpSummaryYear = availableYears.indexOf(state.empSummaryYear) !== -1 ? state.empSummaryYear : fallbackYear;
-        var activeEmpSummaryMonth = state.empSummaryMonth >= 1 && state.empSummaryMonth <= 12 ? state.empSummaryMonth : 12;
-        var activeTop5Year = availableYears.indexOf(state.top5Year) !== -1 ? state.top5Year : fallbackYear;
-        var activeTop5Month = state.top5Month >= 1 && state.top5Month <= 12 ? state.top5Month : 12;
-        var activeRecordsFilterYear = availableYears.indexOf(state.recordsFilterYear) !== -1 ? state.recordsFilterYear : fallbackYear;
-        var activeRecordsFilterMonth = state.recordsFilterMonth >= 1 && state.recordsFilterMonth <= 12 ? state.recordsFilterMonth : 12;
+        var periods = dataPeriods(state.records.map(function (r) { return r.timestamp; }));
+        // Employee views only count deposits with a seller or deliverer named.
+        var staffPeriods = dataPeriods(state.records.filter(function (r) {
+          var meta = parseDescriptionMetadata(r.description);
+          return normalizeTxType(r.type) === 'Deposit' && (meta.saleBy || meta.deliveryBy);
+        }).map(function (r) { return r.timestamp; }));
+        var emp = pickPeriod(staffPeriods, state.empSummaryMode, state.empSummaryYear, state.empSummaryMonth);
+        var top5 = pickPeriod(staffPeriods, state.top5Mode, state.top5Year, state.top5Month);
+        var rec = pickPeriod(periods, state.recordsFilterMode, state.recordsFilterYear, state.recordsFilterMonth);
+        var activeEmpSummaryYear = emp.year, activeEmpSummaryMonth = emp.month;
+        var activeTop5Year = top5.year, activeTop5Month = top5.month;
+        var activeRecordsFilterYear = rec.year, activeRecordsFilterMonth = rec.month;
 
         var totalsAgg = { deposit: 0, delivery: 0, withdraw: 0, tips: 0, docl: 0 };
         var monthBuckets = {};
@@ -2001,7 +2024,8 @@ employeeFormUrl: '',
         return {
           recordsWithBalance: recordsWithBalance,
           periodFilteredRecords: periodFilteredRecords,
-          availableYears: availableYears,
+          periods: periods,
+          staffPeriods: staffPeriods,
           activeEmpSummaryYear: activeEmpSummaryYear,
           activeEmpSummaryMonth: activeEmpSummaryMonth,
           activeTop5Year: activeTop5Year,
@@ -2053,13 +2077,14 @@ employeeFormUrl: '',
         );
       }
 
-      function renderModeSwitcher(prefix, currentMode, years, selectedYear, months, selectedMonth, yearSelectId, monthSelectId) {
+      function renderModeSwitcher(prefix, currentMode, periods, selectedYear, months, selectedMonth, yearSelectId, monthSelectId) {
         var modes = [
           { key: 'all', label: 'ALL TIME' },
           { key: 'monthly', label: 'MONTH' },
           { key: 'yearly', label: 'YEAR' },
         ];
 
+        var years = periodYears(periods);
         var yearOpts = years
           .map(function (yr) {
             return '<option value="' + yr + '"' + (yr === selectedYear ? ' selected' : '') + '>' + yr + '</option>';
@@ -2077,11 +2102,11 @@ employeeFormUrl: '',
         // existing change handlers keep working.
         var periodHtml = '';
         var isMonth = currentMode === 'monthly' && monthSelectId && yearSelectId;
-        if (isMonth || (currentMode === 'yearly' && yearSelectId)) {
-          var minYear = Math.min.apply(null, years.map(Number));
-          var maxYear = Math.max.apply(null, years.map(Number));
-          var atStart = selectedYear <= minYear && (!isMonth || selectedMonth <= 1);
-          var atEnd = selectedYear >= maxYear && (!isMonth || selectedMonth >= 12);
+        if (periods.length && (isMonth || (currentMode === 'yearly' && yearSelectId))) {
+          var steps = isMonth ? periods : years;
+          var current = isMonth ? selectedYear * 100 + selectedMonth : selectedYear;
+          var atStart = current <= steps[0];
+          var atEnd = current >= steps[steps.length - 1];
           var name = isMonth ? String(months[selectedMonth - 1]) : '';
           var label = (isMonth ? name.charAt(0).toUpperCase() + name.slice(1).toLowerCase() + ' ' : '') + selectedYear;
           var unit = isMonth ? 'month' : 'year';
@@ -2094,7 +2119,7 @@ employeeFormUrl: '',
               (disabled ? ' disabled' : '') + '>' + arrow + '</button>';
           };
 
-          periodHtml = '<div class="period-stepper' + (isMonth ? '' : ' is-year') + '">' +
+          periodHtml = '<div class="period-stepper' + (isMonth ? '' : ' is-year') + '" data-periods="' + steps.join(',') + '">' +
             stepButton(-1, atStart, '&lsaquo;', 'Previous') +
             '<button type="button" class="period-label" data-period-open aria-haspopup="dialog" aria-label="Choose ' + unit + ', ' + escapeHtml(label) + '"' +
               ' data-year-id="' + escapeHtml(yearSelectId) + '"' +
@@ -3025,7 +3050,7 @@ employeeFormUrl: '',
         );
         state.empSummaryPage = empSummaryBuilt.page;
 
-        var empStatsPrefix = periodPrefix(state.empSummaryMode, data.activeEmpSummaryYear, data.activeEmpSummaryMonth);
+        var empStatsPrefix = periodPrefix(data.staffPeriods.length ? state.empSummaryMode : 'all', data.activeEmpSummaryYear, data.activeEmpSummaryMonth);
         var empSummaryHeaderHtml =
           '<tr style="background-color: #170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
           statsHeaderCells(empStatsPrefix) +
@@ -3042,7 +3067,7 @@ employeeFormUrl: '',
           renderModeSwitcher(
             'emp',
             state.empSummaryMode,
-            data.availableYears,
+            data.staffPeriods,
             data.activeEmpSummaryYear,
             MONTH_NAMES,
             data.activeEmpSummaryMonth,
@@ -3068,7 +3093,7 @@ employeeFormUrl: '',
         var rowsHtml = rows.length === 0
           ? '<tr><td colspan="6" class="py-8 text-center text-slate-400"></td></tr>'
           : rows.map(function (emp) { return renderEmployeeStatsRowHtml(emp); }).join('');
-        var top5StatsPrefix = periodPrefix(state.top5Mode, data.activeTop5Year, data.activeTop5Month);
+        var top5StatsPrefix = periodPrefix(data.staffPeriods.length ? state.top5Mode : 'all', data.activeTop5Year, data.activeTop5Month);
 
         return (
           '<section class="card section-shadow rounded-2xl p-5 sm:p-6 space-y-4">' +
@@ -3078,7 +3103,7 @@ employeeFormUrl: '',
           renderModeSwitcher(
             'top5',
             state.top5Mode,
-            data.availableYears,
+            data.staffPeriods,
             data.activeTop5Year,
             MONTH_NAMES,
             data.activeTop5Month,
@@ -3100,6 +3125,7 @@ employeeFormUrl: '',
       // Include both the full month name and selected year so monthly statistics
       // are unambiguous in Top Five and Employee Statistics.
       function periodPrefix(mode, year, month) {
+        if (!state.records.length) return 'Total';
         if (mode === 'monthly') {
           return (String(MONTH_NAMES[month - 1] || '').toUpperCase() + ' ' + String(year));
         }
@@ -3544,7 +3570,7 @@ employeeFormUrl: '',
           renderModeSwitcher(
             'rec',
             state.recordsFilterMode,
-            data.availableYears,
+            data.periods,
             data.activeRecordsFilterYear,
             MONTH_NAMES,
             data.activeRecordsFilterMonth,
@@ -3642,7 +3668,7 @@ employeeFormUrl: '',
           '<h2 class="text-base font-semibold uppercase">TIPS PROCESSED</h2>' +
           '<div class="flex flex-wrap items-center gap-3">' +
           '<input id="tip-history-search" type="search" value="' + escapeHtml(state.historySearch || '') + '" placeholder="Search" style="background-color:#36211A;" class="w-48 sm:w-56 rounded-xl border border-[#f05e1b] px-3 py-1.5 text-xs sm:text-sm" />' +
-          renderModeSwitcher('hist', state.historyMode || 'all', historyYears(), historyYear(), MONTH_NAMES, historyMonth(), 'hist-year-select', 'hist-month-select') +
+          renderModeSwitcher('hist', state.historyMode || 'all', historyPeriods(), historyYear(), MONTH_NAMES, historyMonth(), 'hist-year-select', 'hist-month-select') +
           renderLimitSelect('tip-history-limit', sanitizeRecordLimit(state.historyLimit), 'Rows per page') +
           '<button type="button" ' +
           getNoDataButtonAttrs(!processedTipRows().length) +
@@ -3652,25 +3678,15 @@ employeeFormUrl: '',
           '</div></div>' + renderTipHistoryResults() + '</section>';
       }
 
-          // Newest first, with no gaps, so the arrows can step through every year.
-      function continuousYears(years) {
-        var result = [];
-        var min = Math.min.apply(null, years);
-        for (var y = Math.max.apply(null, years); y >= min; y--) result.push(y);
-        return result;
+      function historyPeriods() {
+        return dataPeriods(processedTipRows().map(function (x) { return x.sale; }));
       }
-
-      function historyYears() {
-        var years = state.records.concat(processedTipRows().map(function (x) { return { timestamp: x.sale }; }))
-        .map(function (r) { return extractYearMonth(r.timestamp).year; }).filter(Boolean);
-        years.push(new Date().getFullYear());
-        return continuousYears(years);
+      function historyPeriod() {
+        var now = new Date();
+        return pickPeriod(historyPeriods(), state.historyMode, state.historyYear || now.getFullYear(), state.historyMonth || now.getMonth() + 1);
       }
-      function historyYear() {
-        var years = historyYears();
-        return years.indexOf(state.historyYear) >= 0 ? state.historyYear : new Date().getFullYear();
-      }
-      function historyMonth() { return state.historyMonth || new Date().getMonth() + 1; }
+      function historyYear() { return historyPeriod().year; }
+      function historyMonth() { return historyPeriod().month; }
 
       function currentHistoryPage() {
         var status = document.getElementById('tip-history-page-input');
@@ -3699,12 +3715,14 @@ employeeFormUrl: '',
 
     function renderTipHistoryResults() {
         var mode = state.historyMode || 'all';
-        var year = historyYear();
+        var period = historyPeriod();
+        var year = period.year, month = period.month;
+        var hasPeriods = historyPeriods().length > 0;
         var query = String(state.historySearch || '').trim().toLowerCase();
         var rows = processedTipRows().filter(function (x) {
                   if (mode !== 'all') {
             var ym = extractYearMonth(x.sale);
-            if (ym.year !== year || (mode === 'monthly' && ym.month !== historyMonth())) return false;
+            if (ym.year !== year || (mode === 'monthly' && ym.month !== month)) return false;
           }
           return !query || [x.id, x.sale, x.name, formatCurrency(x.tip)].join(' ').toLowerCase().indexOf(query) >= 0;
         });
@@ -3715,7 +3733,7 @@ employeeFormUrl: '',
         return '<div id="tip-history-results" class="table-outer overflow-hidden">' +
           '<div class="table-scroll" style="overflow-x:auto;"><table class="w-full border-collapse text-xs" style="background-color:#36211A;"><thead>' +
           '<tr style="background-color:#170D09;" class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">' +
-          ['Transaction ID', (mode === 'all' ? 'Sale Date' : periodPrefix(mode, year, historyMonth()).toUpperCase() + ' SALE DATE'), 'Name', (mode === 'all' ? 'Tip Amount' : periodPrefix(mode, year, historyMonth()) + ' Tip Amount'), 'Action'].map(function (h) { return '<th class="py-3 px-4 text-center">' + escapeHtml(h) + '</th>'; }).join('') +
+          ['Transaction ID', (mode === 'all' || !hasPeriods ? 'Sale Date' : periodPrefix(mode, year, month).toUpperCase() + ' SALE DATE'), 'Name', (mode === 'all' || !hasPeriods ? 'Tip Amount' : periodPrefix(mode, year, month) + ' Tip Amount'), 'Action'].map(function (h) { return '<th class="py-3 px-4 text-center">' + escapeHtml(h) + '</th>'; }).join('') +
           '</tr></thead><tbody class="divide-y divide-slate-800/70 text-xs text-slate-300">' +
           (page.slice.length ? page.slice.map(function (x) {
             return '<tr class="hover:bg-slate-800/40 transition-colors">' + cell + escapeHtml(x.id) + '</td>' +
@@ -3732,7 +3750,7 @@ employeeFormUrl: '',
         // Look each select up again: a change re-renders the page.
         function choose(id, value) {
           var el = document.getElementById(id);
-          if (!el || Number(el.value) === value) return;
+          if (!el) return;
           el.value = String(value);
           el.dispatchEvent(new Event('change', { bubbles: true }));
         }
@@ -3755,6 +3773,7 @@ employeeFormUrl: '',
         var years = Array.prototype.map.call(document.getElementById(yearId).options, function (o) { return Number(o.value); })
           .sort(function (x, y) { return x - y; });
         var shownYear = currentYr;
+        var periods = trigger.closest('.period-stepper').getAttribute('data-periods').split(',').map(Number);
 
         var menu = document.createElement('div');
         menu.className = 'period-menu' + (monthId ? '' : ' is-year');
@@ -3777,7 +3796,7 @@ employeeFormUrl: '',
                 button('data-go', 1, '&rsaquo;', null, i >= years.length - 1, 'Next year') +
               '</div><div class="period-menu-grid">' +
                 MONTH_NAMES.map(function (name, idx) {
-                  return button('data-pick', idx + 1, escapeHtml(String(name).slice(0, 3)), shownYear === currentYr && idx + 1 === currentMo, false);
+                  return button('data-pick', idx + 1, escapeHtml(String(name).slice(0, 3)), shownYear === currentYr && idx + 1 === currentMo, periods.indexOf(shownYear * 100 + idx + 1) === -1);
                 }).join('') +
               '</div>'
             : '<div class="period-menu-grid">' +
@@ -3825,14 +3844,13 @@ employeeFormUrl: '',
         var yearId = btn.getAttribute('data-year-id');
         var monthId = btn.getAttribute('data-month-id');
         var year = Number(document.getElementById(yearId).value);
-        var month = 0;
-        if (monthId) {
-          month = Number(document.getElementById(monthId).value) + step;
-          if (month < 1) { month = 12; year -= 1; }
-          if (month > 12) { month = 1; year += 1; }
-        } else {
-          year += step;
-        }
+        var month = monthId ? Number(document.getElementById(monthId).value) : 0;
+        // Step to the next period that has data, skipping empty ones.
+        var periods = btn.closest('.period-stepper').getAttribute('data-periods').split(',').map(Number);
+        var next = periods[periods.indexOf(monthId ? year * 100 + month : year) + step];
+        if (!next) return;
+        if (monthId) { year = Math.floor(next / 100); month = next % 100; }
+        else year = next;
         choosePeriod(yearId, monthId, year, month);
       }, true);
 
